@@ -17,7 +17,7 @@ class TokenController internal constructor(internal val tokenService: TokenServi
         try {
             tokenService.addToken(validToken)
         } catch (e: ExistingTokenException) {
-            DataIntegrityViolationException("Existing token", e)
+            throw DataIntegrityViolationException("Existing token", e)
         }
     }
 

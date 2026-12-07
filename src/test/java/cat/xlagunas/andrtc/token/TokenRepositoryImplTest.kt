@@ -5,17 +5,14 @@ import cat.xlagunas.andrtc.user.User
 import cat.xlagunas.andrtc.user.UserRepository
 import com.google.common.collect.Lists
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.test.annotation.Rollback
-import org.springframework.test.context.junit4.SpringRunner
 import org.springframework.transaction.annotation.Transactional
 
-@RunWith(SpringRunner::class)
 @SpringBootTest
 class TokenRepositoryImplTest {
 
@@ -30,10 +27,11 @@ class TokenRepositoryImplTest {
 
     internal var userId: Long = 0
 
-    @Before
+    @BeforeEach
     fun setup() {
         try {
-            userId = userRepositoryImpl.insertUser(User.Builder().username("aUsername").password("aPassword").email("anEmail").firstname("aFirstName").build())
+            val user = User(username = "aUsername", password = "aPassword", email = "anEmail", firstname = "aFirstName", lastname = "aLastName", modifiedDate = null, profilePic = null)
+            userId = userRepositoryImpl.insertUser(user)
         } catch (e: ExistingUserException) {
             e.printStackTrace()
         }
