@@ -5,6 +5,11 @@
 # així que aquest override MAI arriba a producció → prod queda net i sense
 # publicar cap port al host (Caddy hi arriba per la xarxa "web").
 services:
+  db:
+    ports:
+      # loopback: perquè IntelliJ / l'app des de l'IDE hi connectin (mai públic).
+      - "127.0.0.1:3306:3306"
+
   viv-backend:
     build: .                       # dev: construeix la imatge localment
     ports:
