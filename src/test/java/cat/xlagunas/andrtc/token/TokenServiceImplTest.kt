@@ -1,8 +1,8 @@
 package cat.xlagunas.andrtc.token
 
 import org.assertj.core.api.AssertionsForInterfaceTypes.assertThat
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.Mockito.`when`
 import org.mockito.Mockito.verify
@@ -14,9 +14,9 @@ class TokenServiceImplTest {
     private lateinit var tokenRepository: TokenRepository
     private lateinit var tokenService: TokenService
 
-    @Before
+    @BeforeEach
     fun setUp() {
-        MockitoAnnotations.initMocks(this)
+        MockitoAnnotations.openMocks(this)
         tokenService = TokenServiceImpl(tokenRepository)
     }
 

@@ -2,8 +2,8 @@ package cat.xlagunas.andrtc.push
 
 import cat.xlagunas.andrtc.token.Token
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.Captor
 import org.mockito.Mock
@@ -23,9 +23,9 @@ class PushNotificationServiceImplTest {
 
     private lateinit var pushNotificationService: PushNotificationService
 
-    @Before
+    @BeforeEach
     fun setUp() {
-        MockitoAnnotations.initMocks(this)
+        MockitoAnnotations.openMocks(this)
         pushNotificationService = PushNotificationServiceImpl(pushNotificationRepository)
     }
 

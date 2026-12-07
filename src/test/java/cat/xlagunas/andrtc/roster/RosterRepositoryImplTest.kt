@@ -4,16 +4,14 @@ import cat.xlagunas.andrtc.user.ExistingUserException
 import cat.xlagunas.andrtc.user.UserRepository
 import cat.xlagunas.andrtc.user.UserTestBuilder
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.annotation.Rollback
-import org.springframework.test.context.junit4.SpringRunner
 import org.springframework.transaction.annotation.Transactional
 
-@RunWith(SpringRunner::class)
 @SpringBootTest
 class RosterRepositoryImplTest {
 
@@ -40,7 +38,7 @@ class RosterRepositoryImplTest {
         assert(id > 0)
     }
 
-    @Test(expected = ExistingRelationshipException::class)
+    @Test
     @Transactional
     @Rollback
     @Throws(ExistingRelationshipException::class, ExistingUserException::class)
@@ -50,9 +48,11 @@ class RosterRepositoryImplTest {
         val roster = Roster(contact = idUser2, owner = idUser1, relationStatus = FriendshipStatus.ACCEPTED.name)
         rosterRepositoryImpl.insertRoster(roster)
 
-        rosterRepositoryImpl.insertRoster(
-            Roster(contact = idUser2, owner = idUser1, relationStatus = FriendshipStatus.REJECTED.name)
-        )
+        assertThrows<ExistingRelationshipException> {
+            rosterRepositoryImpl.insertRoster(
+                Roster(contact = idUser2, owner = idUser1, relationStatus = FriendshipStatus.REJECTED.name)
+            )
+        }
     }
 
     @Test

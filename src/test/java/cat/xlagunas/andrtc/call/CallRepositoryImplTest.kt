@@ -4,16 +4,13 @@ import cat.xlagunas.andrtc.user.ExistingUserException
 import cat.xlagunas.andrtc.user.UserRepository
 import cat.xlagunas.andrtc.user.UserTestBuilder
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
-import org.springframework.test.context.junit4.SpringRunner
 
-@RunWith(SpringRunner::class)
 @SpringBootTest
 class CallRepositoryImplTest {
 
@@ -31,7 +28,7 @@ class CallRepositoryImplTest {
     private var anotherCalleeId: Long = 0
     private lateinit var callRepository: CallRepository
 
-    @Before
+    @BeforeEach
     @Throws(ExistingUserException::class)
     fun setup() {
         callRepository = CallRepositoryImpl(template, ConferenceRowMapper())
