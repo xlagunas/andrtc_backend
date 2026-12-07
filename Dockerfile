@@ -11,11 +11,11 @@ COPY src ./src
 RUN ./gradlew bootJar --no-daemon -x test
 
 # ---- Runtime stage ----
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
 # Run as non-root
-RUN groupadd -r spring && useradd -r -g spring spring
+RUN addgroup -S spring && adduser -S -G spring spring
 USER spring:spring
 
 COPY --from=build /app/build/libs/*.jar andrtc.jar
