@@ -1,0 +1,70 @@
+package cat.xlagunas.andrtc.call
+
+import cat.xlagunas.andrtc.common.AuthenticationUtils
+import cat.xlagunas.andrtc.common.MessageType
+import cat.xlagunas.andrtc.push.PushMessageData
+import cat.xlagunas.andrtc.push.PushNotificationService
+import cat.xlagunas.andrtc.token.TokenService
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestMethod
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+
+@RestController
+@RequestMapping("/call")
+class CallController(
+    private val tokenService: TokenService,
+    private val pushNotificationService: PushNotificationService,
+    private val callService: CallService
+) {
+
+    @RequestMapping(value = ["/"], method = [RequestMethod.PUT])
+    fun createCall(
+        principal: UsernamePasswordAuthenticationToken,
+        @RequestBody callParticipantsDto: CallParticipantsDto
+    ): CallDto {
+        val userId = AuthenticationUtils.getPrincipalId(principal)
+        val contacts = callParticipantsDto.participants.map { it.id }
+        val callDto = callService.createCall(userId, contacts)
+
+        val messageData = PushMessageData(MessageType.CREATE_CALL, mapOf("content" to callDto))
+
+        pushNotificationService.sendPush(tokenService.getUsersToken(contacts), messageData)
+        return callDto
+    }
+
+    @RequestMapping(value = ["/{callId}/join"], method = [RequestMethod.POST])
+    fun acceptCall(principal: UsernamePasswordAuthenticationToken, @RequestParam callId: String) {
+        val userId = AuthenticationUtils.getPrincipalId(principal)
+
+        callService.acceptCall(userId, callId)
+        val callParticipantIdList = callService.getCallDetails(userId, callId).map { it.id }
+
+        val messageData = PushMessageData(MessageType.ACCEPT_CALL, mapOf("senderId" to userId))
+
+        val pushTokens = tokenService.getUsersToken(callParticipantIdList)
+        pushNotificationService.sendPush(pushTokens, messageData)
+    }
+
+    @RequestMapping(value = ["/{callId}/reject"], method = [RequestMethod.POST])
+    fun rejectCall(principal: UsernamePasswordAuthenticationToken, @RequestParam callId: String) {
+        val userId = AuthenticationUtils.getPrincipalId(principal)
+        callService.rejectCall(userId, callId)
+        val callParticipantIdList = callService.getCallDetails(userId, callId).map { it.id }
+
+        val messageData = PushMessageData(MessageType.REJECT_CALL, mapOf("senderId" to userId))
+
+        pushNotificationService.sendPush(tokenService.getUsersToken(callParticipantIdList), messageData)
+    }
+
+    @RequestMapping(value = ["/{callId}/attendees"], method = [RequestMethod.GET])
+    fun getCallAttendees(
+        principal: UsernamePasswordAuthenticationToken,
+        @RequestParam callId: String
+    ): List<CallDetailsDto> {
+        val userId = AuthenticationUtils.getPrincipalId(principal)
+        return callService.getCallDetails(userId, callId)
+    }
+}
