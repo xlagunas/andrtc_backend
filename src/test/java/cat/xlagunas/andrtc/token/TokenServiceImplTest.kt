@@ -46,6 +46,20 @@ class TokenServiceImplTest {
         assertThat(tokenList[0]).contains(VALUE)
     }
 
+    @Test
+    fun getTokensForSeveralUsers_usesSingleRepositoryQuery() {
+        `when`(tokenRepository.getUserListToken(listOf(1L, 2L))).thenReturn(listOf(token))
+
+        assertThat(tokenService.getUsersToken(listOf(1L, 2L, 2L))).containsExactly(VALUE)
+        verify(tokenRepository).getUserListToken(listOf(1L, 2L))
+    }
+
+    @Test
+    fun getTokensForEmptyList_doesNotHitRepository() {
+        assertThat(tokenService.getUsersToken(emptyList<Long>())).isEmpty()
+        org.mockito.Mockito.verifyNoInteractions(tokenRepository)
+    }
+
     companion object {
 
         private val USER_ID = 10

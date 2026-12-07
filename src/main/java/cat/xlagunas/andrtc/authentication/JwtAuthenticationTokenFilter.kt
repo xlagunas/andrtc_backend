@@ -9,7 +9,11 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource
 import org.springframework.web.filter.OncePerRequestFilter
+import com.google.common.cache.Cache
+import com.google.common.cache.CacheBuilder
+import org.springframework.security.core.userdetails.UserDetails
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 import jakarta.servlet.FilterChain
 import jakarta.servlet.ServletException
 import jakarta.servlet.http.HttpServletRequest
@@ -29,6 +33,22 @@ class JwtAuthenticationTokenFilter : OncePerRequestFilter() {
     @Value("\${jwt.header}")
     private lateinit var tokenHeader: String
 
+    @Value("\${jwt.user-cache-ttl-seconds:30}")
+    private var userCacheTtlSeconds: Long = 30
+
+    // Avoids one SELECT on USER per authenticated request. A password change is picked up
+    // by validateToken once the entry expires (at most userCacheTtlSeconds later).
+    private val userCache: Cache<String, UserDetails> by lazy {
+        CacheBuilder.newBuilder()
+            .expireAfterWrite(userCacheTtlSeconds, TimeUnit.SECONDS)
+            .maximumSize(10_000)
+            .build()
+    }
+
+    private fun loadUser(username: String): UserDetails =
+        userCache.getIfPresent(username)
+            ?: userDetailsService.loadUserByUsername(username).also { userCache.put(username, it) }
+
     @Throws(ServletException::class, IOException::class)
     override fun doFilterInternal(
         request: HttpServletRequest,
@@ -41,10 +61,10 @@ class JwtAuthenticationTokenFilter : OncePerRequestFilter() {
         }
         val username = jwtTokenUtil.getUsernameFromToken(authToken)
 
-        filterLogger.info("checking authentication for user $username")
+        filterLogger.debug("checking authentication for user $username")
 
         if (username != null && SecurityContextHolder.getContext().authentication == null) {
-            val userDetails = this.userDetailsService.loadUserByUsername(username)
+            val userDetails = loadUser(username)
 
             if (jwtTokenUtil.validateToken(authToken, userDetails)) {
                 val authentication = UsernamePasswordAuthenticationToken(
@@ -53,7 +73,7 @@ class JwtAuthenticationTokenFilter : OncePerRequestFilter() {
                     userDetails.authorities
                 )
                 authentication.details = WebAuthenticationDetailsSource().buildDetails(request)
-                filterLogger.info("authenticated user $username, setting security context")
+                filterLogger.debug("authenticated user $username, setting security context")
                 SecurityContextHolder.getContext().authentication = authentication
             }
         }

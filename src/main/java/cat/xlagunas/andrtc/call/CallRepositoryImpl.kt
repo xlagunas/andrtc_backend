@@ -33,6 +33,18 @@ class CallRepositoryImpl(
         )
     }
 
+    override fun addCallContacts(callId: String, userIds: List<Long>, isStarter: Boolean, status: CallRepository.Status) {
+        if (userIds.isEmpty()) return
+        val batch = userIds.map {
+            MapSqlParameterSource()
+                .addValue("callId", callId)
+                .addValue("userId", it)
+                .addValue("isStarter", isStarter)
+                .addValue("status", status.name)
+        }.toTypedArray()
+        jdbcTemplate.batchUpdate(JOIN_USER, batch)
+    }
+
     override fun getConferenceById(callId: String): Conference =
         jdbcTemplate.queryForObject(
             FIND_CONFERENCE,

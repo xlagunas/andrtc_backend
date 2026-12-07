@@ -1,16 +1,16 @@
 package cat.xlagunas.andrtc.call
 
-class CallServiceImpl(
+import org.springframework.transaction.annotation.Transactional
+
+open class CallServiceImpl(
     private val callRepository: CallRepository
 ) : CallService {
 
+    @Transactional
     override fun createCall(userId: Long, calleeList: List<Long>): CallDto {
         val call = callRepository.createCall()
-        callRepository.updateCallContact(call.callId, userId, true, CallRepository.Status.ACCEPTED)
-
-        for (calleeId in calleeList) {
-            callRepository.updateCallContact(call.callId, calleeId, false, CallRepository.Status.UNATTENDED)
-        }
+        callRepository.addCallContacts(call.callId, listOf(userId), true, CallRepository.Status.ACCEPTED)
+        callRepository.addCallContacts(call.callId, calleeList, false, CallRepository.Status.UNATTENDED)
 
         return CallConverter.convertFrom(call)
     }
