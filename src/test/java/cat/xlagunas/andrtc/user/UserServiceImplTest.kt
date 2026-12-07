@@ -16,7 +16,7 @@ import org.mockito.MockitoAnnotations
 
 import org.assertj.core.api.Assertions.assertThat
 import org.mockito.ArgumentMatchers
-import org.mockito.Matchers.anyLong
+import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.Mockito.`when`
 
 @RunWith(JUnit4::class)

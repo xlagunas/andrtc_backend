@@ -40,7 +40,8 @@ class UserController(@field:Autowired
     @ResponseStatus(HttpStatus.OK)
     internal fun changePassword(principal: UsernamePasswordAuthenticationToken, @RequestBody newUserData: UserDto) {
         val principalId = AuthenticationUtils.getPrincipalId(principal)
-        if (userService.updatePassword(principalId, newUserData.password)) {
+        val password = newUserData.password ?: throw DataIntegrityViolationException("Request could not be performed")
+        if (userService.updatePassword(principalId, password)) {
             return
         } else {
             throw DataIntegrityViolationException("Request could not be performed")
@@ -51,7 +52,8 @@ class UserController(@field:Autowired
     @ResponseStatus(HttpStatus.OK)
     internal fun updateProfilePicture(principal: UsernamePasswordAuthenticationToken, @RequestBody newUserData: UserDto) {
         val principalId = AuthenticationUtils.getPrincipalId(principal)
-        if (userService.updateProfilePicture(principalId, newUserData.profilePic)) {
+        val profilePic = newUserData.profilePic ?: throw DataIntegrityViolationException("Request could not be performed")
+        if (userService.updateProfilePicture(principalId, profilePic)) {
             return
         } else {
             throw DataIntegrityViolationException("Request could not be performed")

@@ -18,12 +18,12 @@ object UserConverter {
     fun convert(user: UserDto): User {
         return User(
                 id = user.id,
-                username = user.username,
-                firstname = user.firstname,
-                lastname = user.lastname,
+                username = user.username!!,
+                firstname = user.firstname!!,
+                lastname = user.lastname!!,
                 password = user.password,
                 profilePic = user.profilePic,
-                email = user.email,
+                email = user.email!!,
                 modifiedDate = user.passwordUpdate)
     }
 }
