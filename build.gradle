@@ -33,7 +33,7 @@ repositories {
 }
 
 jar {
-    archiveFileName = 'andRTC.jar'
+    enabled = false
 }
 
 test {
