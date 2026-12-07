@@ -31,8 +31,8 @@ public class PushMessageDataTest {
 
         assertThat(message.getEventType()).isEqualTo(MessageType.ACCEPT_CALL);
         assertThat(message.getParams()).hasSize(2);
-        assertThat(message.getParams()).extracting("firstParam").contains(15).hasSize(1);
-        assertThat(message.getParams()).extracting("secondParam").contains("anotherValue").hasSize(1);
+        assertThat(message.getParams()).containsEntry("firstParam", 15);
+        assertThat(message.getParams()).containsEntry("secondParam", "anotherValue");
     }
 
     @Test
