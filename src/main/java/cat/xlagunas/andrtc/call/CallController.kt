@@ -6,10 +6,10 @@ import cat.xlagunas.andrtc.push.PushMessageData
 import cat.xlagunas.andrtc.push.PushNotificationService
 import cat.xlagunas.andrtc.token.TokenService
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestMethod
-import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
@@ -36,7 +36,7 @@ class CallController(
     }
 
     @RequestMapping(value = ["/{callId}/join"], method = [RequestMethod.POST])
-    fun acceptCall(principal: UsernamePasswordAuthenticationToken, @RequestParam callId: String) {
+    fun acceptCall(principal: UsernamePasswordAuthenticationToken, @PathVariable("callId") callId: String) {
         val userId = AuthenticationUtils.getPrincipalId(principal)
 
         callService.acceptCall(userId, callId)
@@ -49,7 +49,7 @@ class CallController(
     }
 
     @RequestMapping(value = ["/{callId}/reject"], method = [RequestMethod.POST])
-    fun rejectCall(principal: UsernamePasswordAuthenticationToken, @RequestParam callId: String) {
+    fun rejectCall(principal: UsernamePasswordAuthenticationToken, @PathVariable("callId") callId: String) {
         val userId = AuthenticationUtils.getPrincipalId(principal)
         callService.rejectCall(userId, callId)
         val callParticipantIdList = callService.getCallDetails(userId, callId).map { it.id }
@@ -62,7 +62,7 @@ class CallController(
     @RequestMapping(value = ["/{callId}/attendees"], method = [RequestMethod.GET])
     fun getCallAttendees(
         principal: UsernamePasswordAuthenticationToken,
-        @RequestParam callId: String
+        @PathVariable("callId") callId: String
     ): List<CallDetailsDto> {
         val userId = AuthenticationUtils.getPrincipalId(principal)
         return callService.getCallDetails(userId, callId)
