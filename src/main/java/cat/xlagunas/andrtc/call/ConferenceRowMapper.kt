@@ -15,13 +15,13 @@ class ConferenceRowMapper {
     fun findAllAttendees(): RowMapper<JoinedConferenceAttendee> = RowMapper { rs, _ ->
         JoinedConferenceAttendee(
             isStarter = rs.getBoolean(rs.findColumn("STARTER")),
-            roster = JoinedRoster.Builder()
-                .id(rs.getLong(rs.findColumn("ID")))
-                .email(rs.getString(rs.findColumn("EMAIL")))
-                .username(rs.getString(rs.findColumn("USERNAME")))
-                .name(rs.getString(rs.findColumn("USERNAME")))
-                .profilePic(rs.getString(rs.findColumn("PROFILE_PIC")))
-                .build()
+            roster = JoinedRoster(
+                id = rs.getLong(rs.findColumn("ID")),
+                email = rs.getString(rs.findColumn("EMAIL")),
+                username = rs.getString(rs.findColumn("USERNAME")),
+                name = rs.getString(rs.findColumn("USERNAME")),
+                profilePic = rs.getString(rs.findColumn("PROFILE_PIC"))
+            )
         )
     }
 }
