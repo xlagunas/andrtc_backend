@@ -88,7 +88,7 @@ class AndrtcApplication {
 
     @Bean
     fun providePushRepository(client: OkHttpClient): PushNotificationRepository {
-        val objectMapper = ObjectMapper().registerModules(KotlinModule())
+        val objectMapper = ObjectMapper().registerModules(KotlinModule.Builder().build())
         val retrofit = Retrofit.Builder()
             .baseUrl(baseUrl)
             .addConverterFactory(JacksonConverterFactory.create(objectMapper))
