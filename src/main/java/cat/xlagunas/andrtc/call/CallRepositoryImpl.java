@@ -14,8 +14,8 @@ public class CallRepositoryImpl implements CallRepository {
     private final static String FIND_CONFERENCE = "SELECT * FROM CONFERENCE WHERE ID = :callId";
     private final static String JOIN_USER = "INSERT INTO CONFERENCE_ATTENDEE (CONFERENCE, PARTICIPANT, STARTER, STATUS) " +
             "VALUES (:callId, :userId, :isStarter, :status)";
-    private final static String GET_CONFERENCE_USERS = "SELECT USER.ID, EMAIL, USERNAME, CONCAT_WS(' ', FIRST_NAME, LAST_NAME) AS NAME, " +
-            "PROFILE_PIC, CONFERENCE_ATTENDEE.STARTER FROM CONFERENCE_ATTENDEE LEFT JOIN USER ON USER.ID = CONFERENCE_ATTENDEE.PARTICIPANT " +
+    private final static String GET_CONFERENCE_USERS = "SELECT u.ID, EMAIL, USERNAME, CONCAT_WS(' ', FIRST_NAME, LAST_NAME) AS NAME, " +
+            "PROFILE_PIC, CONFERENCE_ATTENDEE.STARTER FROM CONFERENCE_ATTENDEE LEFT JOIN USER u ON u.ID = CONFERENCE_ATTENDEE.PARTICIPANT " +
             "WHERE CONFERENCE = :callId AND NOT CONFERENCE_ATTENDEE.PARTICIPANT=:userId";
 
     private final NamedParameterJdbcTemplate jdbcTemplate;
@@ -43,7 +43,7 @@ public class CallRepositoryImpl implements CallRepository {
                 .addValue("callId", callId)
                 .addValue("userId", userId)
                 .addValue("isStarter", isStarter)
-                .addValue("status", Status.ACCEPTED));
+                .addValue("status", Status.ACCEPTED.name()));
     }
 
     @Override

@@ -33,7 +33,6 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.logging.HttpLoggingInterceptor;
 import retrofit2.Retrofit;
-import retrofit2.adapter.java8.Java8CallAdapterFactory;
 import retrofit2.converter.jackson.JacksonConverterFactory;
 
 @SpringBootApplication
@@ -101,7 +100,7 @@ public class AndrtcApplication {
     @Bean
     PushNotificationRepository providePushRepository(OkHttpClient client) {
         ObjectMapper objectMapper = new ObjectMapper().registerModules(new KotlinModule());
-        Retrofit retrofit = new Retrofit.Builder().addCallAdapterFactory(Java8CallAdapterFactory.create())
+        Retrofit retrofit = new Retrofit.Builder()
                 .baseUrl(baseUrl)
                 .addConverterFactory(JacksonConverterFactory.create(objectMapper))
                 .client(client)

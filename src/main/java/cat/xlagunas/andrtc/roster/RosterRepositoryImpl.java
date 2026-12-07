@@ -17,12 +17,12 @@ public class RosterRepositoryImpl implements RosterRepository {
             "UPDATE ROSTER SET STATUS = :status WHERE ROSTER.ID = :id";
 
     private final static String FIND_FRIENDSHIPS =
-            "SELECT USER.ID, EMAIL, USERNAME, CONCAT_WS(' ', FIRST_NAME, LAST_NAME) AS NAME, PROFILE_PIC, STATUS FROM ROSTER " +
-                    "LEFT JOIN USER ON ROSTER.CONTACT = USER.ID WHERE OWNER = :owner";
+            "SELECT u.ID, EMAIL, USERNAME, CONCAT_WS(' ', FIRST_NAME, LAST_NAME) AS NAME, PROFILE_PIC, STATUS FROM ROSTER " +
+                    "LEFT JOIN USER u ON ROSTER.CONTACT = u.ID WHERE OWNER = :owner";
 
     private final static String FIND_FILTERED_FRIENDSHIPS =
-            "SELECT USER.ID, EMAIL, USERNAME, CONCAT_WS(' ', FIRST_NAME, LAST_NAME) AS NAME, PROFILE_PIC, STATUS FROM ROSTER " +
-                    "LEFT JOIN USER ON ROSTER.CONTACT = USER.ID WHERE OWNER = :owner AND STATUS = :status";
+            "SELECT u.ID, EMAIL, USERNAME, CONCAT_WS(' ', FIRST_NAME, LAST_NAME) AS NAME, PROFILE_PIC, STATUS FROM ROSTER " +
+                    "LEFT JOIN USER u ON ROSTER.CONTACT = u.ID WHERE OWNER = :owner AND STATUS = :status";
 
     private final static String FIND_FRIENDSHIP =
             "SELECT * FROM ROSTER WHERE ROSTER.ID = :id";
@@ -37,7 +37,7 @@ public class RosterRepositoryImpl implements RosterRepository {
             "SELECT ID FROM ROSTER WHERE ROSTER.OWNER = :owner";
 
     private final static String FIND_CONTACTS =
-            "SELECT USER.ID, CONCAT_WS(' ',FIRST_NAME,LAST_NAME) AS NAME, EMAIL, PROFILE_PIC, 'NONE' AS STATUS, USERNAME FROM USER " +
+            "SELECT u.ID, CONCAT_WS(' ',FIRST_NAME,LAST_NAME) AS NAME, EMAIL, PROFILE_PIC, 'NONE' AS STATUS, USERNAME FROM USER u " +
                     "WHERE (CONCAT_WS(' ',FIRST_NAME,LAST_NAME) LIKE :query OR USERNAME LIKE :query OR EMAIL LIKE :query) " +
                     "AND ID NOT IN (SELECT ROSTER.CONTACT FROM ROSTER WHERE OWNER = :owner) AND ID <> :owner";
 

@@ -1,5 +1,5 @@
 # ---- Build stage ----
-FROM eclipse-temurin:8-jdk AS build
+FROM eclipse-temurin:21-jdk AS build
 WORKDIR /app
 
 COPY gradlew .
@@ -11,7 +11,7 @@ COPY src ./src
 RUN ./gradlew bootJar --no-daemon -x test
 
 # ---- Runtime stage ----
-FROM eclipse-temurin:8-jre
+FROM eclipse-temurin:21-jre
 WORKDIR /app
 
 # Run as non-root
