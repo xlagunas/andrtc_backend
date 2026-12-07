@@ -7,18 +7,15 @@ import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasSize
 import org.hamcrest.Matchers.not
-import org.junit.Assert.assertThat
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
+import org.hamcrest.MatcherAssert.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.annotation.Rollback
-import org.springframework.test.context.junit4.SpringRunner
 import org.springframework.transaction.annotation.Transactional
 
-@RunWith(SpringRunner::class)
 @SpringBootTest
 class RosterServiceImplTest {
 
@@ -35,7 +32,7 @@ class RosterServiceImplTest {
     private var ownerId: Long = 0
     private var userId: Long = 0
 
-    @Before
+    @BeforeEach
     @Throws(ExistingUserException::class)
     fun setUp() {
         ownerId = userRepository.insertUser(UserTestBuilder.user)

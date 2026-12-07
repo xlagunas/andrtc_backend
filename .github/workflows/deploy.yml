@@ -19,7 +19,7 @@ jobs:
           cache: gradle
 
       - name: Run tests
-        run: ./gradlew test --no-daemon      # uses schema-h2.sql via platform=h2
+        run: ./gradlew test --no-daemon      # integration tests start MariaDB through Testcontainers
 
       - name: Publish test report
         uses: actions/upload-artifact@v4

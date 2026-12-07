@@ -2,24 +2,22 @@ package cat.xlagunas.andrtc.user
 
 import cat.xlagunas.andrtc.common.UserRowMapper
 
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.crypto.password.NoOpPasswordEncoder
 import org.springframework.test.annotation.Rollback
-import org.springframework.test.context.junit4.SpringRunner
 import org.springframework.transaction.annotation.Transactional
 
 import java.util.Optional
 
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 
-@RunWith(SpringRunner::class)
 @SpringBootTest
 class UserRepositoryImplTest {
 
@@ -30,7 +28,7 @@ class UserRepositoryImplTest {
 
     private lateinit var user: User
 
-    @Before
+    @BeforeEach
     fun setUp() {
         user = UserTestBuilder.user
         userRepository = UserRepositoryImpl(template!!, UserRowMapper(), NoOpPasswordEncoder.getInstance())
@@ -48,13 +46,13 @@ class UserRepositoryImplTest {
         assertThat(User.get()).isEqualToIgnoringGivenFields(user, "id", "modifiedDate")
     }
 
-    @Test(expected = ExistingUserException::class)
+    @Test
     @Rollback
     @Transactional
     @Throws(ExistingUserException::class)
     fun givenUsernameAlreadyUsed_whenInsertingUser_thenThrowException() {
         userRepository.insertUser(user)
-        userRepository.insertUser(user)
+        assertThrows<ExistingUserException> { userRepository.insertUser(user) }
     }
 
     @Test

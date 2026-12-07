@@ -30,9 +30,8 @@ class JwtTokenUtil : Serializable {
 
     fun getCreatedInstantFromToken(token: String?): Instant? =
         try {
-            @Suppress("UNCHECKED_CAST")
-            val hashMap = getClaimsFromToken(token)?.get(CLAIM_KEY_CREATED) as? LinkedHashMap<String, Int>
-            hashMap?.let { Instant.ofEpochSecond(it["epochSecond"]!!.toLong(), it["nano"]!!.toLong()) }
+            (getClaimsFromToken(token)?.get(CLAIM_KEY_CREATED) as? Number)
+                ?.let { Instant.ofEpochMilli(it.toLong()) }
         } catch (e: Exception) {
             null
         }
@@ -69,12 +68,12 @@ class JwtTokenUtil : Serializable {
     fun generateToken(userDetails: UserDetails): String {
         val claims = HashMap<String, Any>()
         claims[CLAIM_KEY_USERNAME] = userDetails.username
-        claims[CLAIM_KEY_CREATED] = Calendar.getInstance().toInstant()
+        claims[CLAIM_KEY_CREATED] = Instant.now().toEpochMilli()
         return doGenerateToken(claims)
     }
 
     private fun doGenerateToken(claims: Map<String, Any>): String {
-        val createdInstant = claims[CLAIM_KEY_CREATED] as Instant
+        val createdInstant = Instant.ofEpochMilli((claims[CLAIM_KEY_CREATED] as Number).toLong())
         val expirationInstant = createdInstant.plusMillis(expiration * 1000)
 
         println("doGenerateToken $createdInstant")
@@ -89,7 +88,7 @@ class JwtTokenUtil : Serializable {
     fun refreshToken(token: String?): String? =
         try {
             val claims = getClaimsFromToken(token)!!
-            claims[CLAIM_KEY_CREATED] = Calendar.getInstance().toInstant()
+            claims[CLAIM_KEY_CREATED] = Instant.now().toEpochMilli()
             doGenerateToken(claims)
         } catch (e: Exception) {
             null

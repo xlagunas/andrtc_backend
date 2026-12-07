@@ -30,7 +30,12 @@ class AuthenticationController {
     @Autowired
     private lateinit var userDetailsService: UserDetailsService
 
-    @RequestMapping(value = ["\${jwt.route.authentication.path}"], method = [RequestMethod.POST])
+    // The Android client calls these routes with a trailing slash ("/auth/", "/refresh/"); Spring 6
+    // no longer ignores it, so both spellings are mapped explicitly.
+    @RequestMapping(
+        value = ["\${jwt.route.authentication.path}", "\${jwt.route.authentication.path}/"],
+        method = [RequestMethod.POST]
+    )
     @Throws(AuthenticationException::class)
     fun createAuthenticationToken(@RequestBody authenticationRequest: UserDto): ResponseEntity<TokenDto> {
         val authentication = authenticationManager.authenticate(
@@ -47,7 +52,10 @@ class AuthenticationController {
         return ResponseEntity.ok(TokenDto(token))
     }
 
-    @RequestMapping(value = ["\${jwt.route.authentication.refresh}"], method = [RequestMethod.GET])
+    @RequestMapping(
+        value = ["\${jwt.route.authentication.refresh}", "\${jwt.route.authentication.refresh}/"],
+        method = [RequestMethod.GET]
+    )
     fun refreshAndGetAuthenticationToken(request: HttpServletRequest): ResponseEntity<TokenDto> {
         val token = request.getHeader(tokenHeader)
         val refreshedToken = jwtTokenUtil.refreshToken(token)!!

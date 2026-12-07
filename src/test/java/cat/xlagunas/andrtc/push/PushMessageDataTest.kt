@@ -4,8 +4,8 @@ import cat.xlagunas.andrtc.common.MessageType
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.io.StringWriter
 
@@ -13,7 +13,7 @@ class PushMessageDataTest {
 
     private lateinit var mapper: ObjectMapper
 
-    @Before
+    @BeforeEach
     fun setUp() {
         mapper = ObjectMapper()
         mapper.enable(SerializationFeature.INDENT_OUTPUT)

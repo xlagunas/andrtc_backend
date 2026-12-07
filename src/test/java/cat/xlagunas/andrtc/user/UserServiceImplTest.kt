@@ -7,10 +7,9 @@ import cat.xlagunas.andrtc.user.UserRepository
 import cat.xlagunas.andrtc.user.UserService
 import cat.xlagunas.andrtc.user.UserServiceImpl
 
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 
@@ -19,16 +18,15 @@ import org.mockito.ArgumentMatchers
 import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.Mockito.`when`
 
-@RunWith(JUnit4::class)
 class UserServiceImplTest {
     @Mock
     private lateinit var userRepository: UserRepository
     private lateinit var userService: UserService
 
-    @Before
+    @BeforeEach
     @Throws(Exception::class)
     fun setUp() {
-        MockitoAnnotations.initMocks(this)
+        MockitoAnnotations.openMocks(this)
         userService = UserServiceImpl(userRepository)
     }
 
@@ -49,19 +47,13 @@ class UserServiceImplTest {
         assertThat(responseDto).isEqualToComparingFieldByField(userDto)
     }
 
-    @Test(expected = UserNotFoundException::class)
+    @Test
     @Throws(UserNotFoundException::class)
-    fun givenNonExistingUser_whenFindUser_thenReturnUser() {
-        val userDto = UserDto.Builder()
-                .username("aUsername")
-                .password("aPassword")
-                .build()
+    fun givenNonExistingUser_whenFindUser_thenThrowException() {
         `when`<User>(userRepository.findUser(ArgumentMatchers.anyLong()))
                 .thenThrow(UserNotFoundException("User not found on db", RuntimeException()))
 
-        val responseDto = userService.findUser(10)
-
-        assertThat(responseDto).isEqualToComparingFieldByField(userDto)
+        assertThrows<UserNotFoundException> { userService.findUser(10) }
     }
 
     @Test
