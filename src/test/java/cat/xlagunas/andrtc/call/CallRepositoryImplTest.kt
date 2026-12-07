@@ -49,6 +49,16 @@ class CallRepositoryImplTest {
     }
 
     @Test
+    fun addCallContactsInBatch() {
+        val call = callRepository.createCall()
+        callRepository.addCallContacts(call.callId, listOf(callerId), true, CallRepository.Status.ACCEPTED)
+        callRepository.addCallContacts(call.callId, listOf(calleeId, anotherCalleeId), false, CallRepository.Status.UNATTENDED)
+        callRepository.addCallContacts(call.callId, emptyList(), false, CallRepository.Status.UNATTENDED)
+
+        assertThat(callRepository.getAttendees(call.callId, callerId)).hasSize(2)
+    }
+
+    @Test
     fun joinCall() {
         val call = callRepository.createCall()
         callRepository.updateCallContact(call.callId, calleeId, true, CallRepository.Status.ACCEPTED)

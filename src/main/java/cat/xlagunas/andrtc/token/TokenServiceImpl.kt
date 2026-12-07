@@ -1,7 +1,6 @@
 package cat.xlagunas.andrtc.token
 
 import com.google.common.collect.Lists
-import java.util.stream.Collectors
 
 class TokenServiceImpl(private val tokenRepository: TokenRepository) : TokenService {
 
@@ -19,9 +18,7 @@ class TokenServiceImpl(private val tokenRepository: TokenRepository) : TokenServ
     }
 
     override fun getUsersToken(userIdList: List<Long>): List<String> {
-        return userIdList.stream()
-                .map { this.getUsersToken(it) }
-                .flatMap { it.stream() }
-                .collect(Collectors.toList())
+        if (userIdList.isEmpty()) return emptyList()
+        return tokenRepository.getUserListToken(userIdList.distinct()).map { it.value }
     }
 }

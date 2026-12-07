@@ -21,4 +21,4 @@ USER spring:spring
 COPY --from=build /app/build/libs/*.jar andrtc.jar
 
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "andrtc.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-jar", "andrtc.jar"]
