@@ -1,5 +1,8 @@
 package cat.xlagunas.andrtc
 
+import cat.xlagunas.andrtc.call.CallDto
+import cat.xlagunas.andrtc.common.MessageType
+import cat.xlagunas.andrtc.push.PushMessageData
 import cat.xlagunas.andrtc.push.PushNotificationService
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Test
@@ -225,6 +228,26 @@ class ControllersIntegrationTest {
             .andExpect(jsonPath("$.callId").isNotEmpty)
 
         assertEquals(1, pushesSent())
+    }
+
+    @Test
+    fun `creating a call pushes the caller id to the participants`() {
+        val caller = createUser()
+        val callee = createUser()
+
+        val callId = objectMapper.readTree(
+            mockMvc.perform(
+                put("/call/").header(tokenHeader, caller.token).contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"participants":[{"id":${callee.id}}]}""")
+            ).andExpect(status().isOk).andReturn().response.contentAsString
+        )["callId"].asText()
+
+        val messageData = mockingDetails(pushNotificationService).invocations
+            .single { it.method.name == "sendPush" }
+            .arguments[1] as PushMessageData
+        assertEquals(MessageType.CREATE_CALL, messageData.eventType)
+        assertEquals(caller.id, messageData.params["senderId"])
+        assertEquals(callId, (messageData.params["content"] as CallDto).callId)
     }
 
     @Test

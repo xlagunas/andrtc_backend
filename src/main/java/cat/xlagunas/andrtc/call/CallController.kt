@@ -29,7 +29,7 @@ class CallController(
         val contacts = callParticipantsDto.participants.map { it.id }
         val callDto = callService.createCall(userId, contacts)
 
-        val messageData = PushMessageData(MessageType.CREATE_CALL, mapOf("content" to callDto))
+        val messageData = PushMessageData(MessageType.CREATE_CALL, mapOf("content" to callDto, "senderId" to userId))
 
         pushNotificationService.sendPush(tokenService.getUsersToken(contacts), messageData)
         return callDto
