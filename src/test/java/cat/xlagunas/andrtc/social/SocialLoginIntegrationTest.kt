@@ -101,6 +101,11 @@ class SocialLoginIntegrationTest : SocialIntegrationTestBase() {
     }
 
     @Test
+    fun `a nonce that is not ours is refused for a new user too`() {
+        assertError(socialLogin(google.token("made-up", newSubject())), 401, SocialErrorCode.INVALID_TOKEN)
+    }
+
+    @Test
     fun `login updates a Google picture and keeps a custom one`() {
         val subject = newSubject()
         val userId = googleUser(subject)
