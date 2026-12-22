@@ -26,6 +26,9 @@ nbdist/
 
 # Secrets / config local — mai al repo
 .env
+firebase/
+*service-account*.json
+*firebase-adminsdk*.json
 
 # Design docs, local only
 docs/superpowers/specs/

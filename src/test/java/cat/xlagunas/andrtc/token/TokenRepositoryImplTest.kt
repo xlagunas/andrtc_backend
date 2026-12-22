@@ -81,6 +81,21 @@ class TokenRepositoryImplTest {
         assertThat(tokenRepository.getUserTokens(userId)).hasSize(3)
     }
 
+    @Test
+    @Transactional
+    @Rollback
+    @Throws(ExistingTokenException::class)
+    fun removeTokenFromAllUsers() {
+        val otherUser = userRepositoryImpl.insertUser(User(username = "other", password = "aPassword", email = "otherEmail", firstname = "aFirstName", lastname = "aLastName", modifiedDate = null, profilePic = null))
+        tokenRepository.addToken(userId, "deadToken", "ANDROID")
+        tokenRepository.addToken(otherUser, "deadToken", "ANDROID")
+        tokenRepository.addToken(userId, "aliveToken", "ANDROID")
+
+        tokenRepository.removeTokenFromAllUsers("deadToken")
+
+        assertThat(tokenRepository.getUserListToken(listOf(userId, otherUser)).map { it.value }).containsExactly("aliveToken")
+    }
+
     private fun generateFakeToken(userId: Long, value: String): Token {
         return Token(0, userId, value, "ANDROID")
     }

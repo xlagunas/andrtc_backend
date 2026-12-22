@@ -13,6 +13,10 @@ class TokenServiceImpl(private val tokenRepository: TokenRepository) : TokenServ
         tokenRepository.removeToken(token.userId, token.value)
     }
 
+    override fun removeUnregisteredToken(value: String) {
+        tokenRepository.removeTokenFromAllUsers(value)
+    }
+
     override fun getUsersToken(userId: Long): List<String> {
         return Lists.transform(tokenRepository.getUserTokens(userId)) { token -> token!!.value }
     }

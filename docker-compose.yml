@@ -30,6 +30,11 @@ services:
       SPRING_DATASOURCE_USERNAME: ${DB_USER}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?cal definir JWT_SECRET al fitxer .env}
+      FIREBASE_CREDENTIALS_FILE: /run/firebase/service-account.json
+    volumes:
+      # Clau del compte de servei de Firebase: es posa a mà al servidor, mai al repo.
+      # Sense el fitxer, el servidor arrenca amb les notificacions push desactivades.
+      - ./firebase:/run/firebase:ro
     # Sense `ports:` a prod → Caddy hi arriba per la xarxa "web" (viv-backend:8080),
     # mai pel port del host. Així s'evita el xoc "address already in use".
     networks:
