@@ -1,5 +1,6 @@
 package cat.xlagunas.andrtc.call
 
+import cat.xlagunas.andrtc.roster.RosterRepositoryImpl
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import java.sql.Date
@@ -57,9 +58,16 @@ class CallRepositoryImpl(
             GET_CONFERENCE_USERS,
             MapSqlParameterSource()
                 .addValue("callId", callId)
-                .addValue("userId", userId),
+                .addValue("owner", userId),
             rowMapper.findAllAttendees()
         )
+
+    override fun isParticipant(callId: String, userId: Long): Boolean =
+        jdbcTemplate.queryForObject(
+            COUNT_PARTICIPATIONS,
+            MapSqlParameterSource("callId", callId).addValue("userId", userId),
+            Long::class.java
+        )!! > 0
 
     companion object {
         private const val CREATE_CONFERENCE = "INSERT INTO CONFERENCE (ID, DATE) VALUES (:callId, :date)"
@@ -68,8 +76,10 @@ class CallRepositoryImpl(
             "INSERT INTO CONFERENCE_ATTENDEE (CONFERENCE, PARTICIPANT, STARTER, STATUS) " +
                 "VALUES (:callId, :userId, :isStarter, :status)"
         private const val GET_CONFERENCE_USERS =
-            "SELECT u.ID, EMAIL, USERNAME, CONCAT_WS(' ', FIRST_NAME, LAST_NAME) AS NAME, " +
-                "PROFILE_PIC, CONFERENCE_ATTENDEE.STARTER FROM CONFERENCE_ATTENDEE LEFT JOIN USER u ON u.ID = CONFERENCE_ATTENDEE.PARTICIPANT " +
-                "WHERE CONFERENCE = :callId AND NOT CONFERENCE_ATTENDEE.PARTICIPANT=:userId"
+            "SELECT u.ID, USERNAME, CONCAT_WS(' ', FIRST_NAME, LAST_NAME) AS NAME, " +
+                "${RosterRepositoryImpl.VISIBLE_PROFILE_PIC}, CONFERENCE_ATTENDEE.STARTER FROM CONFERENCE_ATTENDEE LEFT JOIN USER u ON u.ID = CONFERENCE_ATTENDEE.PARTICIPANT " +
+                "WHERE CONFERENCE = :callId AND NOT CONFERENCE_ATTENDEE.PARTICIPANT=:owner"
+        private const val COUNT_PARTICIPATIONS =
+            "SELECT COUNT(*) FROM CONFERENCE_ATTENDEE WHERE CONFERENCE = :callId AND PARTICIPANT = :userId"
     }
 }

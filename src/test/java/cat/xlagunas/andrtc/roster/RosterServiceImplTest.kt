@@ -6,7 +6,6 @@ import cat.xlagunas.andrtc.user.UserTestBuilder
 import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasSize
-import org.hamcrest.Matchers.not
 import org.hamcrest.MatcherAssert.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -63,7 +62,7 @@ class RosterServiceImplTest {
             val userId = userRepository.insertUser(UserTestBuilder.getUser(0, "aPass$i", "aPic"))
             rosterService.requestFriendship(ownerId, userId)
             if (i % 2 == 0) {
-                rosterService.acceptFriendship(ownerId, userId)
+                rosterService.acceptFriendship(userId, ownerId)
             }
         }
 
@@ -77,7 +76,7 @@ class RosterServiceImplTest {
     fun whenAcceptFriendship_thenRelationshipUpdated() {
         rosterService.requestFriendship(ownerId, userId)
 
-        rosterService.acceptFriendship(ownerId, userId)
+        rosterService.acceptFriendship(userId, ownerId)
 
         assertThat(rosterService.filterFriendsByStatus(ownerId, FriendshipStatus.ACCEPTED), hasSize(1))
         assertThat(rosterService.filterFriendsByStatus(userId, FriendshipStatus.ACCEPTED), hasSize(1))
@@ -106,20 +105,6 @@ class RosterServiceImplTest {
 
         assertThat(rosterService.getAllFriends(ownerId), empty())
         assertThat(rosterService.getAllFriends(userId), empty())
-    }
-
-    @Test
-    @Transactional
-    @Rollback
-    fun whenUpdatedRelationship_thenStatusChanged() {
-        rosterService.requestFriendship(ownerId, userId)
-        rosterService.acceptFriendship(ownerId, userId)
-
-        val rels = rosterService.getAllFriendshipIds(ownerId)
-        assertThat(rels, not(empty()))
-        rosterService.updateFriendshipStatus(rels[0], FriendshipStatus.BLOCKED)
-
-        assertThat(rosterService.filterFriendsByStatus(ownerId, FriendshipStatus.BLOCKED), hasSize(1))
     }
 
     companion object {

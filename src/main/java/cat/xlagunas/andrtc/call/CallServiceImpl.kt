@@ -16,14 +16,21 @@ open class CallServiceImpl(
     }
 
     override fun acceptCall(userId: Long, callId: String) {
+        requireParticipant(userId, callId)
         callRepository.updateCallContact(callId, userId, false, CallRepository.Status.ACCEPTED)
     }
 
     override fun rejectCall(userId: Long, callId: String) {
+        requireParticipant(userId, callId)
         callRepository.updateCallContact(callId, userId, false, CallRepository.Status.REJECTED)
     }
 
-    override fun getCallDetails(userId: Long, callId: String): List<CallDetailsDto> =
-        callRepository.getAttendees(callId, userId)
-            .map(CallConverter::convertFrom)
+    override fun getCallDetails(userId: Long, callId: String): List<CallDetailsDto> {
+        requireParticipant(userId, callId)
+        return callRepository.getAttendees(callId, userId).map(CallConverter::convertFrom)
+    }
+
+    private fun requireParticipant(userId: Long, callId: String) {
+        if (!callRepository.isParticipant(callId, userId)) throw CallNotFoundException()
+    }
 }

@@ -5,11 +5,14 @@ import cat.xlagunas.andrtc.common.MessageType
 import cat.xlagunas.andrtc.push.PushMessageData
 import cat.xlagunas.andrtc.push.PushNotificationService
 import cat.xlagunas.andrtc.token.TokenService
+import org.springframework.http.HttpStatus
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestMethod
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
@@ -66,5 +69,11 @@ class CallController(
     ): List<CallDetailsDto> {
         val userId = AuthenticationUtils.getPrincipalId(principal)
         return callService.getCallDetails(userId, callId)
+    }
+
+    // Without a reason on purpose: a reason goes through /error, which answers 401 instead.
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    @ExceptionHandler(CallNotFoundException::class)
+    fun callNotFound() {
     }
 }
