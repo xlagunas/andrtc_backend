@@ -7,6 +7,7 @@ import cat.xlagunas.andrtc.push.PushNotificationService
 import cat.xlagunas.andrtc.token.TokenService
 import org.springframework.http.HttpStatus
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestMethod
@@ -65,16 +66,6 @@ class RosterController(
         notifyFriendshipUpdate(contactId, MessageType.REJECT_FRIENDSHIP)
     }
 
-    @RequestMapping(value = ["/{contactId}/update/{status}"], method = [RequestMethod.POST])
-    @ResponseStatus(HttpStatus.OK)
-    fun updateRelationship(
-        principal: UsernamePasswordAuthenticationToken,
-        @PathVariable("contactId") contactId: Long,
-        @PathVariable("status") status: FriendshipStatus
-    ) {
-        rosterService.updateFriendshipStatus(AuthenticationUtils.getPrincipalId(principal), status)
-    }
-
     @RequestMapping(value = ["/list", "/list/{filter}"], method = [RequestMethod.GET])
     fun getAllContacts(
         principal: UsernamePasswordAuthenticationToken,
@@ -87,6 +78,12 @@ class RosterController(
         }
 
         return rosterService.getAllFriends(AuthenticationUtils.getPrincipalId(principal))
+    }
+
+    // Without a reason on purpose: a reason goes through /error, which answers 401 instead.
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(FriendshipRequestNotFoundException::class)
+    fun noRequestToAccept() {
     }
 
     private fun notifyFriendshipUpdate(receiverId: Long, requestFriendship: MessageType) {

@@ -11,5 +11,7 @@ interface CallRepository {
 
     fun getAttendees(callId: String, userId: Long): List<JoinedConferenceAttendee>
 
+    fun isParticipant(callId: String, userId: Long): Boolean
+
     enum class Status { ACCEPTED, REJECTED, UNATTENDED }
 }

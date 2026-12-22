@@ -82,6 +82,14 @@ class RosterRepositoryImpl(
         private val WHITESPACE = Regex("\\s+")
         private val LIKE_SPECIAL_CHARACTERS = Regex("[!%_]")
 
+        /**
+         * The picture of the user aliased as `u`, only if that user is a friend of `:owner`; null otherwise.
+         * It looks at the row owned by the user in the picture, because it is their consent that counts.
+         */
+        const val VISIBLE_PROFILE_PIC =
+            "CASE WHEN EXISTS (SELECT 1 FROM ROSTER f WHERE f.OWNER = u.ID AND f.CONTACT = :owner " +
+                "AND f.STATUS = 'ACCEPTED') THEN u.PROFILE_PIC END AS PROFILE_PIC"
+
         private const val INSERT_RELATIONSHIP =
             "INSERT INTO ROSTER (OWNER, CONTACT, STATUS) VALUES (:owner, :contact, :status)"
 
@@ -89,11 +97,11 @@ class RosterRepositoryImpl(
             "UPDATE ROSTER SET STATUS = :status WHERE ROSTER.ID = :id"
 
         private const val FIND_FRIENDSHIPS =
-            "SELECT u.ID, EMAIL, USERNAME, CONCAT_WS(' ', FIRST_NAME, LAST_NAME) AS NAME, PROFILE_PIC, STATUS FROM ROSTER " +
+            "SELECT u.ID, USERNAME, CONCAT_WS(' ', FIRST_NAME, LAST_NAME) AS NAME, $VISIBLE_PROFILE_PIC, STATUS FROM ROSTER " +
                 "LEFT JOIN USER u ON ROSTER.CONTACT = u.ID WHERE OWNER = :owner"
 
         private const val FIND_FILTERED_FRIENDSHIPS =
-            "SELECT u.ID, EMAIL, USERNAME, CONCAT_WS(' ', FIRST_NAME, LAST_NAME) AS NAME, PROFILE_PIC, STATUS FROM ROSTER " +
+            "SELECT u.ID, USERNAME, CONCAT_WS(' ', FIRST_NAME, LAST_NAME) AS NAME, $VISIBLE_PROFILE_PIC, STATUS FROM ROSTER " +
                 "LEFT JOIN USER u ON ROSTER.CONTACT = u.ID WHERE OWNER = :owner AND STATUS = :status"
 
         private const val FIND_FRIENDSHIP =
@@ -109,7 +117,7 @@ class RosterRepositoryImpl(
             "SELECT ID FROM ROSTER WHERE ROSTER.OWNER = :owner"
 
         private const val FIND_CONTACTS =
-            "SELECT u.ID, CONCAT_WS(' ',FIRST_NAME,LAST_NAME) AS NAME, EMAIL, PROFILE_PIC, 'NONE' AS STATUS, USERNAME FROM USER u " +
+            "SELECT u.ID, CONCAT_WS(' ',FIRST_NAME,LAST_NAME) AS NAME, NULL AS PROFILE_PIC, 'NONE' AS STATUS, USERNAME FROM USER u " +
                 "WHERE ID NOT IN (SELECT ROSTER.CONTACT FROM ROSTER WHERE OWNER = :owner) AND ID <> :owner"
     }
 }

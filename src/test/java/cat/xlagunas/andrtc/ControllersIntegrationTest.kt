@@ -5,6 +5,8 @@ import cat.xlagunas.andrtc.common.MessageType
 import cat.xlagunas.andrtc.push.PushMessageData
 import cat.xlagunas.andrtc.push.PushNotificationService
 import com.fasterxml.jackson.databind.ObjectMapper
+import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.mockito.Mockito.mockingDetails
@@ -168,6 +170,125 @@ class ControllersIntegrationTest {
             .andExpect(jsonPath("$[0].id").value(target.id))
     }
 
+    // ---- who sees what -----------------------------------------------------------------
+
+    @Test
+    fun `search never returns the picture or the email of another user`() {
+        val searcher = createUser()
+        val target = createUserWithPicture()
+
+        listOf(target.username, "${target.username}@example.com").forEach { query ->
+            mockMvc.perform(get("/contact/search/{name}", query).header(tokenHeader, searcher.token))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$[0].id").value(target.id))
+                .andExpect(jsonPath("$[0].name").value("Test User"))
+                .andExpect(jsonPath("$[0].profilePic").value(nullValue()))
+                .andExpect(jsonPath("$[0].email").value(""))
+        }
+    }
+
+    @Test
+    fun `pictures are hidden on both sides until the friendship is accepted`() {
+        val alice = createUserWithPicture()
+        val bob = createUserWithPicture()
+        requestFriendship(alice, bob)
+
+        expectContactPicture(alice, "REQUESTED", null)
+        expectContactPicture(bob, "PENDING", null)
+
+        accept(bob, alice).andExpect(status().isOk)
+
+        expectContactPicture(alice, "ACCEPTED", PICTURE)
+        expectContactPicture(bob, "ACCEPTED", PICTURE)
+    }
+
+    @Test
+    fun `the picture is hidden again when the friendship ends`() {
+        val alice = createUser()
+        val bob = createUserWithPicture()
+        requestFriendship(alice, bob)
+        accept(bob, alice).andExpect(status().isOk)
+
+        mockMvc.perform(post("/contact/${alice.id}/reject").header(tokenHeader, bob.token))
+            .andExpect(status().isOk)
+
+        mockMvc.perform(get("/contact/search/${bob.username}").header(tokenHeader, alice.token))
+            .andExpect(jsonPath("$[0].id").value(bob.id))
+            .andExpect(jsonPath("$[0].profilePic").value(nullValue()))
+    }
+
+    @Test
+    fun `only who receives a friendship request can accept it`() {
+        val alice = createUser()
+        val bob = createUserWithPicture()
+        requestFriendship(alice, bob)
+
+        accept(alice, bob).andExpect(status().isConflict)
+
+        expectContactPicture(alice, "REQUESTED", null)
+    }
+
+    @Test
+    fun `accepting without a request returns 409 and sends no push`() {
+        val alice = createUser()
+        val bob = createUser()
+
+        accept(alice, bob).andExpect(status().isConflict)
+
+        assertEquals(0, pushesSent())
+    }
+
+    @Test
+    fun `accepting twice is harmless`() {
+        val alice = createUser()
+        val bob = createUser()
+        requestFriendship(alice, bob)
+
+        accept(bob, alice).andExpect(status().isOk)
+        accept(bob, alice).andExpect(status().isOk)
+    }
+
+    @Test
+    fun `a relationship status cannot be set directly`() {
+        val alice = createUser()
+
+        mockMvc.perform(post("/contact/${alice.id}/update/ACCEPTED").header(tokenHeader, alice.token))
+            .andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `call attendees show pictures of friends only and no emails`() {
+        val caller = createUser()
+        val friend = createUserWithPicture()
+        val stranger = createUserWithPicture()
+        requestFriendship(caller, friend)
+        accept(friend, caller).andExpect(status().isOk)
+        val callId = createCall(caller, friend, stranger)
+
+        mockMvc.perform(get("/call/$callId/attendees").header(tokenHeader, caller.token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[?(@.id == ${friend.id})].profilePic").value(PICTURE))
+            .andExpect(jsonPath("$[?(@.id == ${stranger.id})].profilePic").value(contains(nullValue())))
+            .andExpect(jsonPath("$[?(@.email != '')]").isEmpty)
+    }
+
+    @Test
+    fun `who was not invited cannot see, join or reject a call`() {
+        val outsider = createUser()
+        val callId = createCall(createUser(), createUser())
+        val pushesBefore = pushesSent()
+
+        mockMvc.perform(get("/call/$callId/attendees").header(tokenHeader, outsider.token))
+            .andExpect(status().isNotFound)
+        mockMvc.perform(post("/call/$callId/join").header(tokenHeader, outsider.token))
+            .andExpect(status().isNotFound)
+        mockMvc.perform(post("/call/$callId/reject").header(tokenHeader, outsider.token))
+            .andExpect(status().isNotFound)
+
+        assertEquals(pushesBefore, pushesSent())
+    }
+
     // ---- /token ------------------------------------------------------------------------
 
     @Test
@@ -317,6 +438,41 @@ class ControllersIntegrationTest {
             .content(json("username" to username, "password" to password))
     )
 
+    private fun requestFriendship(from: TestUser, to: TestUser) {
+        mockMvc.perform(put("/contact/${to.id}").header(tokenHeader, from.token)).andExpect(status().isCreated)
+    }
+
+    private fun accept(who: TestUser, from: TestUser) =
+        mockMvc.perform(post("/contact/${from.id}/accept").header(tokenHeader, who.token))
+
+    private fun expectContactPicture(viewer: TestUser, status: String, picture: String?) {
+        listOf("/contact/list", "/contact/list/$status").forEach { url ->
+            mockMvc.perform(get(url).header(tokenHeader, viewer.token))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].status").value(status))
+                .andExpect(jsonPath("$[0].profilePic").value(picture))
+                .andExpect(jsonPath("$[0].email").value(""))
+        }
+    }
+
+    private fun createCall(caller: TestUser, vararg callees: TestUser): String {
+        val participants = callees.joinToString(",") { """{"id":${it.id}}""" }
+        return objectMapper.readTree(
+            mockMvc.perform(
+                put("/call/").header(tokenHeader, caller.token).contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"participants":[$participants]}""")
+            ).andExpect(status().isOk).andReturn().response.contentAsString
+        )["callId"].asText()
+    }
+
+    private fun createUserWithPicture(): TestUser = createUser().also { user ->
+        mockMvc.perform(
+            post("/user/thumbnail").header(tokenHeader, user.token)
+                .contentType(MediaType.APPLICATION_JSON).content(json("profilePic" to PICTURE))
+        ).andExpect(status().isOk)
+    }
+
     private fun createUser(): TestUser {
         val username = "user-" + UUID.randomUUID().toString().take(12)
         val password = "s3cret-pass"
@@ -338,5 +494,9 @@ class ControllersIntegrationTest {
         )["id"].asLong()
 
         return TestUser(id, username, password, token)
+    }
+
+    private companion object {
+        const val PICTURE = "https://example.com/me.png"
     }
 }

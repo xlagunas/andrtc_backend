@@ -1,5 +1,6 @@
 package cat.xlagunas.andrtc.call
 
+/** Everything about an existing call is only for its participants; others get [CallNotFoundException]. */
 interface CallService {
     fun createCall(userId: Long, calleeList: List<Long>): CallDto
 

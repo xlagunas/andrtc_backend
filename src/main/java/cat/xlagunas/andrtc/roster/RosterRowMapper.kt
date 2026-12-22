@@ -7,7 +7,6 @@ class RosterRowMapper {
     fun findAllRosterMapper(): RowMapper<JoinedRoster> = RowMapper { rs, _ ->
         JoinedRoster(
             id = rs.getLong(rs.findColumn("ID")),
-            email = rs.getString(rs.findColumn("EMAIL")),
             username = rs.getString(rs.findColumn("USERNAME")),
             name = rs.getString(rs.findColumn("NAME")),
             profilePic = rs.getString(rs.findColumn("PROFILE_PIC")),
@@ -18,7 +17,6 @@ class RosterRowMapper {
     fun searchContact(): RowMapper<JoinedRoster> = RowMapper { rs, _ ->
         JoinedRoster(
             id = rs.getLong(rs.findColumn("ID")),
-            email = rs.getString(rs.findColumn("EMAIL")),
             username = rs.getString(rs.findColumn("USERNAME")),
             name = rs.getString(rs.findColumn("NAME")),
             profilePic = rs.getString(rs.findColumn("PROFILE_PIC")),
