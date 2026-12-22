@@ -13,6 +13,15 @@ data class Suggestion(
 
 data class SocialRequest(val provider: String?, val idToken: String?)
 
+/** There is no email field: it only comes from the token. */
+data class SocialRegistration(
+    val provider: String?,
+    val idToken: String?,
+    val username: String?,
+    val firstname: String?,
+    val lastname: String?
+)
+
 enum class SocialStatus { AUTHENTICATED, REGISTRATION_REQUIRED }
 
 @JsonInclude(JsonInclude.Include.NON_NULL)

@@ -20,6 +20,9 @@ class SocialController(
     @PostMapping("/auth/social")
     fun login(@RequestBody request: SocialRequest): SocialResult = socialService.login(request)
 
+    @PostMapping("/auth/social/register")
+    fun register(@RequestBody request: SocialRegistration): SocialResult = socialService.register(request)
+
     @ExceptionHandler(SocialException::class)
     fun refused(e: SocialException): ResponseEntity<SocialErrorDto> = error(e.code, e.suggestion)
 

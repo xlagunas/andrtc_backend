@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.support.TransactionTemplate
 
 @Configuration
 class SocialConfig {
@@ -26,7 +27,8 @@ class SocialConfig {
         identityRepository: IdentityRepository,
         userRepository: UserRepository,
         userService: UserService,
-        jwtTokenUtil: JwtTokenUtil
+        jwtTokenUtil: JwtTokenUtil,
+        transactionTemplate: TransactionTemplate
     ): SocialService {
         val googleClientIds = clientIds.filter { it.isNotBlank() }
         val verifiers: Map<String, IdTokenVerifier> =
@@ -34,7 +36,7 @@ class SocialConfig {
             else mapOf(GoogleIdTokenVerifier.PROVIDER to GoogleIdTokenVerifier(googleClientIds, jwkSetUri))
         return SocialService(
             verifiers, nonceService, identityRepository, UsernameProposer(userRepository),
-            userRepository, userService, jwtTokenUtil
+            userRepository, userService, jwtTokenUtil, transactionTemplate
         )
     }
 }

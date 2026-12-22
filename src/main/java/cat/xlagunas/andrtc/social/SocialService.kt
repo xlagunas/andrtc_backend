@@ -1,8 +1,12 @@
 package cat.xlagunas.andrtc.social
 
 import cat.xlagunas.andrtc.authentication.JwtTokenUtil
+import cat.xlagunas.andrtc.user.ExistingUserException
+import cat.xlagunas.andrtc.user.User
 import cat.xlagunas.andrtc.user.UserRepository
 import cat.xlagunas.andrtc.user.UserService
+import org.springframework.dao.DuplicateKeyException
+import org.springframework.transaction.support.TransactionTemplate
 
 /** Logs in with an ID token from an outside provider. Accounts are never matched by email. */
 class SocialService(
@@ -12,7 +16,8 @@ class SocialService(
     private val usernames: UsernameProposer,
     private val userRepository: UserRepository,
     private val userService: UserService,
-    private val jwtTokenUtil: JwtTokenUtil
+    private val jwtTokenUtil: JwtTokenUtil,
+    private val transactions: TransactionTemplate
 ) {
 
     fun login(request: SocialRequest): SocialResult {
@@ -22,15 +27,83 @@ class SocialService(
         val email = newUserEmail(identity)
         return SocialResult(
             SocialStatus.REGISTRATION_REQUIRED,
-            suggestion = Suggestion(
-                username = usernames.propose(email, identity.firstName, identity.lastName),
-                firstname = identity.firstName,
-                lastname = identity.lastName,
-                email = email,
-                profilePic = PicturePolicy.accepted(identity.picture)
-            )
+            suggestion = suggestion(email, identity.firstName, identity.lastName, email, identity)
         )
     }
+
+    fun register(request: SocialRegistration): SocialResult {
+        val username = column(request.username)
+        val firstname = column(request.firstname)
+        val lastname = column(request.lastname)
+        if (username.isEmpty() || firstname.isEmpty()) fail(SocialErrorCode.INVALID_REQUEST)
+
+        val identity = verified(request.provider, request.idToken)
+        // A retry after a lost response: the account is already there.
+        identities.findUserId(identity.provider, identity.subject)?.let { return startSession(it, identity) }
+
+        val email = newUserEmail(identity)
+        val user = User(
+            username = username,
+            firstname = firstname,
+            lastname = lastname,
+            email = email,
+            profilePic = PicturePolicy.accepted(identity.picture),
+            password = null,
+            modifiedDate = null
+        )
+        val userId = try {
+            createUser(user, identity)
+        } catch (e: DuplicateKeyException) {
+            // Outside the transaction, so that it sees the row that won.
+            return resolveConflict(user, identity)
+        }
+        return authenticated(userId)
+    }
+
+    /** A trimmed name, empty when it is missing. */
+    private fun column(value: String?): String {
+        val text = value.orEmpty().trim()
+        if (text.length > MAX_LENGTH) fail(SocialErrorCode.INVALID_REQUEST)
+        return text
+    }
+
+    /** The user, the identity and the spending of the nonce happen together or not at all. */
+    private fun createUser(user: User, identity: VerifiedIdentity): Long =
+        transactions.execute {
+            // ExistingUserException is a plain Throwable; unwrap it or TransactionTemplate hides it.
+            val id = try {
+                userRepository.insertUser(user)
+            } catch (e: ExistingUserException) {
+                throw e.cause!!
+            }
+            identities.insert(id, identity.provider, identity.subject)
+            if (!nonces.consume(identity.nonce)) fail(SocialErrorCode.INVALID_TOKEN)
+            id
+        }!!
+
+    /** Which unique index refused the registration. */
+    private fun resolveConflict(user: User, identity: VerifiedIdentity): SocialResult {
+        identities.findUserId(identity.provider, identity.subject)?.let { return startSession(it, identity) }
+        if (userRepository.emailExists(user.email)) fail(SocialErrorCode.EMAIL_IN_USE)
+        throw SocialException(
+            SocialErrorCode.USERNAME_TAKEN,
+            suggestion(user.username, user.firstname, user.lastname, user.email, identity)
+        )
+    }
+
+    private fun suggestion(
+        preferred: String,
+        firstname: String?,
+        lastname: String?,
+        email: String,
+        identity: VerifiedIdentity
+    ) = Suggestion(
+        username = usernames.propose(preferred, firstname, lastname),
+        firstname = firstname,
+        lastname = lastname,
+        email = email,
+        profilePic = PicturePolicy.accepted(identity.picture)
+    )
 
     /** It does not spend the nonce: the token can be sent again until something succeeds with it. */
     private fun verified(provider: String?, idToken: String?): VerifiedIdentity {
@@ -65,4 +138,8 @@ class SocialService(
         SocialResult(SocialStatus.AUTHENTICATED, token = jwtTokenUtil.generateToken(userService.findUser(userId)))
 
     private fun fail(code: SocialErrorCode): Nothing = throw SocialException(code)
+
+    private companion object {
+        const val MAX_LENGTH = 255
+    }
 }
