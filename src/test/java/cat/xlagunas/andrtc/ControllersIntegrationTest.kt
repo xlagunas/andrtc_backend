@@ -146,13 +146,26 @@ class ControllersIntegrationTest {
     }
 
     @Test
-    fun `searching contacts by name returns matching users`() {
+    fun `searching contacts by username returns matching users`() {
         val searcher = createUser()
         val target = createUser()
 
         mockMvc.perform(get("/contact/search/${target.username}").header(tokenHeader, searcher.token))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$[?(@.username == '${target.username}')]").exists())
+    }
+
+    @Test
+    fun `searching contacts by last name and first name returns matching users`() {
+        val searcher = createUser()
+        val target = createUser()
+
+        mockMvc.perform(
+            get("/contact/search/{name}", "User Test ${target.username}").header(tokenHeader, searcher.token)
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value(target.id))
     }
 
     // ---- /token ------------------------------------------------------------------------
