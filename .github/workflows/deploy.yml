@@ -85,5 +85,8 @@ jobs:
               [ "${#secret}" -eq 88 ]
               printf '\nJWT_SECRET=%s\n' "$secret" >> .env
             fi
+            # Holds the Firebase key, put there by hand (see README). Created here so that
+            # Docker does not create it owned by root.
+            mkdir -p firebase
             docker compose pull
             docker compose up -d --remove-orphans

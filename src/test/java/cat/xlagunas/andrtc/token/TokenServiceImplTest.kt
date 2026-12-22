@@ -37,6 +37,13 @@ class TokenServiceImplTest {
     }
 
     @Test
+    fun removingAnUnregisteredToken_deletesItWhoeverOwnsIt() {
+        tokenService.removeUnregisteredToken(VALUE)
+
+        verify(tokenRepository).removeTokenFromAllUsers(VALUE)
+    }
+
+    @Test
     @Throws(Exception::class)
     fun getUserToken() {
         `when`(tokenRepository.getUserTokens(USER_ID.toLong())).thenReturn(Arrays.asList(token))

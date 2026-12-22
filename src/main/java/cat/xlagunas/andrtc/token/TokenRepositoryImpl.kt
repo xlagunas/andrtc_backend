@@ -39,10 +39,15 @@ class TokenRepositoryImpl(internal var jdbcTemplate: NamedParameterJdbcTemplate)
         return jdbcTemplate.update(DELETE_TOKEN, queryParams) > 0
     }
 
+    override fun removeTokenFromAllUsers(token: String) {
+        jdbcTemplate.update(DELETE_TOKEN_FROM_ALL_USERS, MapSqlParameterSource("token", token))
+    }
+
     companion object {
         private val INSERT_TOKEN = "INSERT INTO TOKEN (OWNER, TOKEN, PLATFORM) VALUES (:owner, :token, :platform)"
         private val FIND_USER_TOKENS = "SELECT * FROM TOKEN WHERE TOKEN.OWNER = :owner"
         private val FIND_LIST_USER_TOKENS = "SELECT * FROM TOKEN WHERE TOKEN.OWNER IN (:ownerList)"
         private val DELETE_TOKEN = "DELETE FROM TOKEN WHERE TOKEN.OWNER = :owner AND TOKEN.TOKEN = :token"
+        private val DELETE_TOKEN_FROM_ALL_USERS = "DELETE FROM TOKEN WHERE TOKEN.TOKEN = :token"
     }
 }

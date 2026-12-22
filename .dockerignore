@@ -6,4 +6,8 @@ build/
 *.iml
 Dockerfile
 docker-compose.yml
+.env
+firebase/
+*service-account*.json
+*firebase-adminsdk*.json
 README.md

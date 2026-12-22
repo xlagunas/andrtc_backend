@@ -27,6 +27,23 @@ To run the jar or the IDE configuration directly, set it as an environment varia
 deploy workflow generates it on the server the first time. To rotate it, delete the `JWT_SECRET` line
 from `/opt/andrtc_backend/.env` and deploy again; every user has to log in again.
 
+### Push notifications
+
+Devices are notified of calls and friend requests through the Firebase Cloud Messaging HTTP v1 API,
+which needs a service account key of the Firebase project the Android app is built with. Without it
+the server runs normally, with push off (a warning says so at startup).
+
+1. In the [Firebase console](https://console.firebase.google.com), open the project, then
+   *Project settings > Cloud Messaging*, and check that *Firebase Cloud Messaging API (V1)* is enabled.
+2. In *Project settings > Service accounts*, choose *Generate new private key*.
+3. Save the file as `firebase/service-account.json`, next to `docker-compose.yml`
+   (`/opt/andrtc_backend` in production). The container runs as an unprivileged user, so the file must
+   be readable by others (`chmod 644`); restrict the parent directory if the host has other users.
+4. Restart: `docker compose up -d --force-recreate viv-backend`.
+
+To run the jar or the IDE configuration directly, set `FIREBASE_CREDENTIALS_FILE` to the path of the
+file. It is a secret and this repository is public: never commit it.
+
 ## Running the tests
 
 In order to run the tests, just ```./gradlew test```
