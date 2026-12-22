@@ -14,6 +14,19 @@ Once the process finishes, there will be an executable jar inside ```/build/libs
 
 Couldn't be easier to start, just run ```java -jar andrtc-{version}.jar```. That will start a tomcat server listening at port 8080 of your machine
 
+### Configuration
+
+The server does not start without `JWT_SECRET`, the key that signs the session tokens: base64 of at
+least 64 random bytes. For local development, add one to `.env` (git-ignored, read by docker compose):
+
+```
+printf '\nJWT_SECRET=%s\n' "$(openssl rand -base64 64 | tr -d '\n')" >> .env
+```
+
+To run the jar or the IDE configuration directly, set it as an environment variable. In production the
+deploy workflow generates it on the server the first time. To rotate it, delete the `JWT_SECRET` line
+from `/opt/andrtc_backend/.env` and deploy again; every user has to log in again.
+
 ## Running the tests
 
 In order to run the tests, just ```./gradlew test```
