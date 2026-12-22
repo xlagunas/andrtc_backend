@@ -60,8 +60,26 @@ class ContactSearchTest {
     }
 
     @Test
-    fun `does not search by email`() {
-        assertThat(search("zwanna_99@mail.test")).isEmpty()
+    fun `finds a user by the full email`() = assertFindsOnlyAnna("zwanna_99@mail.test")
+
+    @Test
+    fun `ignores case and surrounding whitespace in the email`() = assertFindsOnlyAnna(" ZWanna_99@Mail.test ")
+
+    @Test
+    fun `does not find users by part of the email`() {
+        assertThat(search("@mail.test")).isEmpty()
+        assertThat(search("zwanna_99@mail")).isEmpty()
+    }
+
+    @Test
+    fun `does not use wildcards in the email`() {
+        assertThat(search("%@mail.test")).isEmpty()
+        assertThat(search("zwanna_9_@mail.test")).isEmpty()
+    }
+
+    @Test
+    fun `leaves out the searcher when searching by email`() {
+        assertThat(search("zsearcher@mail.test")).isEmpty()
     }
 
     @Test
