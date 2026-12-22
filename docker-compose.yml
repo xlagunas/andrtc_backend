@@ -30,6 +30,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${DB_USER}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?cal definir JWT_SECRET al fitxer .env}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
       FIREBASE_CREDENTIALS_FILE: /run/firebase/service-account.json
     volumes:
       # Clau del compte de servei de Firebase: es posa a mà al servidor, mai al repo.
