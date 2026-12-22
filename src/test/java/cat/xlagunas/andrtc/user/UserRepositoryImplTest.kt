@@ -12,6 +12,7 @@ import org.springframework.security.crypto.password.NoOpPasswordEncoder
 import org.springframework.test.annotation.Rollback
 import org.springframework.transaction.annotation.Transactional
 
+import java.time.Instant
 import java.util.Optional
 
 import org.assertj.core.api.Assertions.assertThat
@@ -89,4 +90,24 @@ class UserRepositoryImplTest {
         assertTrue(state)
     }
 
+    @Test
+    @Rollback
+    @Transactional
+    fun `a user without password is stored with a null one`() {
+        val id = userRepository.insertUser(user.copy(password = null))
+
+        assertThat(userRepository.findUser(id).password).isNull()
+    }
+
+    @Test
+    @Rollback
+    @Transactional
+    fun `the password date has no fraction of a second`() {
+        val id = userRepository.insertUser(user)
+
+        val date = userRepository.findUser(id).modifiedDate!!
+
+        assertThat(date.nano).isZero()
+        assertThat(date).isBeforeOrEqualTo(Instant.now())
+    }
 }

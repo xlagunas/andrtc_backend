@@ -2,6 +2,8 @@ package cat.xlagunas.andrtc.user
 
 import java.sql.Time
 import java.sql.Timestamp
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Calendar
 import java.util.HashMap
 import java.util.Optional
@@ -24,15 +26,15 @@ class UserRepositoryImpl(private val jdbcTemplate: JdbcTemplate,
             val simpleJdbcInsert = SimpleJdbcInsert(jdbcTemplate)
             simpleJdbcInsert.withTableName("USER")
                     .usingGeneratedKeyColumns("ID")
-            val parameters = HashMap<String, Any>()
+            val parameters = HashMap<String, Any?>()
             parameters["ID"] = user.id
             parameters["EMAIL"] = user.email
             parameters["USERNAME"] = user.username
             parameters["FIRST_NAME"] = user.firstname
             parameters["LAST_NAME"] = user.lastname
-            parameters["PASSWORD"] = passwordEncoder.encode(user.password)
+            parameters["PASSWORD"] = user.password?.let(passwordEncoder::encode)
             parameters["PROFILE_PIC"] = user.profilePic ?: ""
-            parameters["LAST_PASSWORD_UPDATE"] = Timestamp.from(Calendar.getInstance().toInstant())
+            parameters["LAST_PASSWORD_UPDATE"] = Timestamp.from(Instant.now().truncatedTo(ChronoUnit.SECONDS))
 
             return simpleJdbcInsert.executeAndReturnKey(parameters).toLong()
         } catch (ex: DuplicateKeyException) {

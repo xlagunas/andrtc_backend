@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestMethod
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
 
 import cat.xlagunas.andrtc.common.AuthenticationUtils
 
@@ -26,6 +27,8 @@ class UserController(@field:Autowired
     @ResponseStatus(HttpStatus.CREATED)
     @Throws(ExistingUserException::class)
     internal fun createUser(@RequestBody userDto: UserDto) {
+        // Only a social registration may create a user without a password.
+        if (userDto.password == null) throw ResponseStatusException(HttpStatus.BAD_REQUEST)
         userService.createUser(userDto)
     }
 
