@@ -26,3 +26,6 @@ nbdist/
 
 # Secrets / config local — mai al repo
 .env
+
+# Design docs, local only
+docs/superpowers/specs/
