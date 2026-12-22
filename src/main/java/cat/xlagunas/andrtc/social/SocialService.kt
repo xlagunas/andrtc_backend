@@ -60,6 +60,35 @@ class SocialService(
         return authenticated(userId)
     }
 
+    /** Adds the outside account to a user who has already proved, with a session, that the account is theirs. */
+    fun link(userId: Long, request: SocialRequest) {
+        val identity = verified(request.provider, request.idToken)
+        if (isLinked(userId, identity)) {
+            spend(identity)
+        } else {
+            try {
+                transactions.executeWithoutResult {
+                    identities.insert(userId, identity.provider, identity.subject)
+                    spend(identity)
+                }
+            } catch (e: DuplicateKeyException) {
+                // Somebody else inserted first: outside the transaction, look at what they left.
+                if (!isLinked(userId, identity)) throw e
+                spend(identity)
+            }
+        }
+        updatePicture(userId, identity)
+    }
+
+    /** False when it can be linked. Throws when it never can. */
+    private fun isLinked(userId: Long, identity: VerifiedIdentity): Boolean {
+        val owner = identities.findUserId(identity.provider, identity.subject)
+        if (owner == userId) return true
+        if (owner != null) fail(SocialErrorCode.IDENTITY_IN_USE)
+        if (identities.findSubject(userId, identity.provider) != null) fail(SocialErrorCode.ALREADY_LINKED)
+        return false
+    }
+
     /** A trimmed name, empty when it is missing. */
     private fun column(value: String?): String {
         val text = value.orEmpty().trim()
@@ -77,7 +106,7 @@ class SocialService(
                 throw e.cause!!
             }
             identities.insert(id, identity.provider, identity.subject)
-            if (!nonces.consume(identity.nonce)) fail(SocialErrorCode.INVALID_TOKEN)
+            spend(identity)
             id
         }!!
 
@@ -123,9 +152,13 @@ class SocialService(
     }
 
     private fun startSession(userId: Long, identity: VerifiedIdentity): SocialResult {
-        if (!nonces.consume(identity.nonce)) fail(SocialErrorCode.INVALID_TOKEN)
+        spend(identity)
         updatePicture(userId, identity)
         return authenticated(userId)
+    }
+
+    private fun spend(identity: VerifiedIdentity) {
+        if (!nonces.consume(identity.nonce)) fail(SocialErrorCode.INVALID_TOKEN)
     }
 
     private fun updatePicture(userId: Long, identity: VerifiedIdentity) {

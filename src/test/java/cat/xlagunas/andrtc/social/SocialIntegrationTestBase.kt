@@ -20,6 +20,9 @@ import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** Social login is turned on, with [FakeGoogle] in the place of Google. Every test makes its own users. */
 @SpringBootTest
@@ -95,6 +98,18 @@ abstract class SocialIntegrationTestBase {
         jdbcTemplate.queryForObject(sql, Int::class.javaObjectType, *args)!!
 
     protected fun picture(userId: Long): String? = userRepository.findUser(userId).profilePic
+
+    protected fun <T> atOnce(vararg calls: () -> T): List<T> {
+        val pool = Executors.newFixedThreadPool(calls.size)
+        try {
+            val start = CountDownLatch(1)
+            val results = calls.map { call -> pool.submit<T> { start.await(); call() } }
+            start.countDown()
+            return results.map { it.get(30, TimeUnit.SECONDS) }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
 
     protected fun assertError(response: Response, status: Int, code: SocialErrorCode) {
         assertThat(response.status to response.code).isEqualTo(status to code.name)

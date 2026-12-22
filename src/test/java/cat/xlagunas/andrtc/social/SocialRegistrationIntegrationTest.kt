@@ -3,9 +3,6 @@ package cat.xlagunas.andrtc.social
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpMethod
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 class SocialRegistrationIntegrationTest : SocialIntegrationTestBase() {
 
@@ -237,18 +234,6 @@ class SocialRegistrationIntegrationTest : SocialIntegrationTestBase() {
 
     private fun usersWithEmail(subject: String) =
         count("SELECT COUNT(*) FROM USER WHERE EMAIL = ?", "$subject@example.com")
-
-    private fun <T> atOnce(vararg calls: () -> T): List<T> {
-        val pool = Executors.newFixedThreadPool(calls.size)
-        try {
-            val start = CountDownLatch(1)
-            val results = calls.map { call -> pool.submit<T> { start.await(); call() } }
-            start.countDown()
-            return results.map { it.get(30, TimeUnit.SECONDS) }
-        } finally {
-            pool.shutdownNow()
-        }
-    }
 
     private companion object {
         const val PICTURE = "https://lh3.googleusercontent.com/a/me"
