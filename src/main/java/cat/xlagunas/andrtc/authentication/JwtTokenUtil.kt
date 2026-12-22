@@ -4,11 +4,13 @@ import cat.xlagunas.andrtc.user.UserDto
 import io.jsonwebtoken.Claims
 import io.jsonwebtoken.Jwts
 import io.jsonwebtoken.SignatureAlgorithm
+import jakarta.annotation.PostConstruct
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.security.core.userdetails.UserDetails
 import org.springframework.stereotype.Component
 import java.io.Serializable
 import java.time.Instant
+import java.util.Base64
 import java.util.Calendar
 import java.util.Date
 
@@ -20,6 +22,19 @@ class JwtTokenUtil : Serializable {
 
     @Value("\${jwt.expiration}")
     private var expiration: Long = 0
+
+    // Stops the startup instead of signing with a guessable key. Never put the value in the message.
+    @PostConstruct
+    fun checkSecret() {
+        val keyBytes = try {
+            Base64.getDecoder().decode(secret).size
+        } catch (e: IllegalArgumentException) {
+            0
+        }
+        check(keyBytes >= MIN_SECRET_BYTES) {
+            "JWT_SECRET must be base64 of at least $MIN_SECRET_BYTES random bytes (openssl rand -base64 64)"
+        }
+    }
 
     fun getUsernameFromToken(token: String?): String? =
         try {
@@ -111,6 +126,7 @@ class JwtTokenUtil : Serializable {
         internal const val CLAIM_KEY_USERNAME = "sub"
         internal const val CLAIM_KEY_AUDIENCE = "audience"
         internal const val CLAIM_KEY_CREATED = "created"
+        private const val MIN_SECRET_BYTES = 64 // HS512 key size
         private const val serialVersionUID = -3301605591108950415L
     }
 }

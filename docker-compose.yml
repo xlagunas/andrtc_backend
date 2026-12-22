@@ -29,6 +29,7 @@ services:
       SPRING_DATASOURCE_URL: "jdbc:mysql://db:3306/viv?useJDBCCompliantTimezoneShift=true&useLegacyDatetimeCode=false&serverTimezone=UTC"
       SPRING_DATASOURCE_USERNAME: ${DB_USER}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?cal definir JWT_SECRET al fitxer .env}
     # Sense `ports:` a prod → Caddy hi arriba per la xarxa "web" (viv-backend:8080),
     # mai pel port del host. Així s'evita el xoc "address already in use".
     networks:
