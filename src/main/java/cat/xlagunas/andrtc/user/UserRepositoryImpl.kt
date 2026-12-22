@@ -67,6 +67,13 @@ class UserRepositoryImpl(private val jdbcTemplate: JdbcTemplate,
         return jdbcTemplate.query(SEARCH_USERS_BY_USERNAME, arrayOf("%$username%"), rowMapper.searchUsersRowMapper)
     }
 
+    override fun usernameExists(username: String): Boolean = exists(COUNT_BY_USERNAME, username)
+
+    override fun emailExists(email: String): Boolean = exists(COUNT_BY_EMAIL, email)
+
+    private fun exists(countQuery: String, value: String): Boolean =
+        jdbcTemplate.queryForObject(countQuery, Long::class.javaObjectType, value)!! > 0
+
     override fun updatePassword(userId: Long, password: String): Boolean {
         val currentTime = Time.from(Calendar.getInstance().toInstant())
         val affectedRows = jdbcTemplate.update(UPDATE_PASSWORD, passwordEncoder.encode(password), currentTime, userId)
@@ -90,6 +97,8 @@ class UserRepositoryImpl(private val jdbcTemplate: JdbcTemplate,
         private val FIND_USER_BY_ID = "SELECT * FROM USER WHERE ID = ?"
         private val FIND_USER_BY_USERNAME = "SELECT * FROM USER WHERE USERNAME = ?"
         private val SEARCH_USERS_BY_USERNAME = "SELECT * FROM USER WHERE USERNAME LIKE ?"
+        private val COUNT_BY_USERNAME = "SELECT COUNT(*) FROM USER WHERE USERNAME = ?"
+        private val COUNT_BY_EMAIL = "SELECT COUNT(*) FROM USER WHERE EMAIL = ?"
         private val UPDATE_PASSWORD = "UPDATE USER SET PASSWORD = ?, LAST_PASSWORD_UPDATE = ? WHERE ID = ?"
         private val UPDATE_PROFILE_PIC = "UPDATE USER SET PROFILE_PIC = ? WHERE ID = ?"
     }

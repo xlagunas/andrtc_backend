@@ -17,6 +17,11 @@ interface UserRepository {
 
     fun findUsers(username: String): List<User>
 
+    /** Compared as the unique index does: case and accents do not count. */
+    fun usernameExists(username: String): Boolean
+
+    fun emailExists(email: String): Boolean
+
     fun updatePassword(userId: Long, password: String): Boolean
 
     fun updateProfilePic(userId: Long, thumbnail: String): Boolean
