@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.ResponseEntity
 import org.springframework.security.authentication.AuthenticationManager
+import org.springframework.security.authentication.BadCredentialsException
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.AuthenticationException
 import org.springframework.security.core.context.SecurityContextHolder
@@ -58,7 +59,7 @@ class AuthenticationController {
     )
     fun refreshAndGetAuthenticationToken(request: HttpServletRequest): ResponseEntity<TokenDto> {
         val token = request.getHeader(tokenHeader)
-        val refreshedToken = jwtTokenUtil.refreshToken(token)!!
+        val refreshedToken = jwtTokenUtil.refreshToken(token) ?: throw BadCredentialsException("Invalid token")
         return ResponseEntity.ok(TokenDto(refreshedToken))
     }
 }
