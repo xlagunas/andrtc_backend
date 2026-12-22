@@ -1,5 +1,6 @@
 package cat.xlagunas.andrtc.authentication
 
+import jakarta.servlet.DispatcherType
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
@@ -37,6 +38,9 @@ class WebSecurityConfig(
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests { auth ->
                 auth
+                    // The request was already checked before failing; without this, clients get 401
+                    // instead of the real status. Calling /error directly still needs a token.
+                    .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                     .requestMatchers("/auth/**", "/refresh/**").permitAll()
                     .requestMatchers(HttpMethod.PUT, "/user/").permitAll()
                     .anyRequest().authenticated()
