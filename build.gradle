@@ -68,7 +68,7 @@ dependencies {
     implementation 'com.squareup.retrofit2:converter-jackson:' + retrofitVersion
     implementation 'com.fasterxml.jackson.module:jackson-module-kotlin'
 
-    implementation 'com.squareup.okhttp3:logging-interceptor:5.5.1'
+    implementation 'com.google.auth:google-auth-library-oauth2-http:1.61.0'
     implementation 'org.jetbrains.kotlin:kotlin-stdlib'
     implementation 'org.jetbrains.kotlin:kotlin-reflect'
 

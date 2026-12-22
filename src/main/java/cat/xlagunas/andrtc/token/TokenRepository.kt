@@ -10,4 +10,6 @@ interface TokenRepository {
     fun getUserListToken(userId: List<Long>): List<Token>
 
     fun removeToken(userId: Long, token: String): Boolean
+
+    fun removeTokenFromAllUsers(token: String)
 }
