@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.core.userdetails.UserDetailsService
+import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource
 import org.springframework.web.filter.OncePerRequestFilter
 import com.google.common.cache.Cache
@@ -45,9 +46,14 @@ class JwtAuthenticationTokenFilter : OncePerRequestFilter() {
             .build()
     }
 
-    private fun loadUser(username: String): UserDetails =
+    // Null when the user of a valid token no longer exists: the request goes on unauthenticated.
+    private fun loadUser(username: String): UserDetails? =
         userCache.getIfPresent(username)
-            ?: userDetailsService.loadUserByUsername(username).also { userCache.put(username, it) }
+            ?: try {
+                userDetailsService.loadUserByUsername(username).also { userCache.put(username, it) }
+            } catch (e: UsernameNotFoundException) {
+                null
+            }
 
     @Throws(ServletException::class, IOException::class)
     override fun doFilterInternal(
@@ -66,7 +72,7 @@ class JwtAuthenticationTokenFilter : OncePerRequestFilter() {
         if (username != null && SecurityContextHolder.getContext().authentication == null) {
             val userDetails = loadUser(username)
 
-            if (jwtTokenUtil.validateToken(authToken, userDetails)) {
+            if (userDetails != null && jwtTokenUtil.validateToken(authToken, userDetails)) {
                 val authentication = UsernamePasswordAuthenticationToken(
                     userDetails,
                     null,
