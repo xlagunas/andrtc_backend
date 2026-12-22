@@ -17,8 +17,17 @@ open class RosterServiceImpl(
 
     @Transactional
     override fun acceptFriendship(userId: Long, ownerId: Long) {
-        rosterRepository.findBothRelationships(userId, ownerId)
+        val relationships = rosterRepository.findBothRelationships(userId, ownerId)
             .map(rosterRepository::findRosterRelationship)
+
+        // PENDING is the side that received the request; the sender's own side is REQUESTED.
+        when (relationships.find { it.owner == userId }?.relationStatus) {
+            FriendshipStatus.ACCEPTED.name -> return
+            FriendshipStatus.PENDING.name -> Unit
+            else -> throw FriendshipRequestNotFoundException()
+        }
+
+        relationships
             .map(RosterHelper::acceptFriendship)
             .forEach { roster -> rosterRepository.updateRelationship(roster.id, roster.relationStatus!!) }
     }
@@ -39,10 +48,6 @@ open class RosterServiceImpl(
     override fun rejectFriendship(userId: Long, contactId: Long) {
         val relationshipsId = rosterRepository.findBothRelationships(userId, contactId)
         rosterRepository.removeRelationships(relationshipsId)
-    }
-
-    override fun updateFriendshipStatus(friendshipId: Long, status: FriendshipStatus) {
-        rosterRepository.updateRelationship(friendshipId, status.name)
     }
 
     override fun search(userId: Long, query: String): List<JoinedRoster> =
