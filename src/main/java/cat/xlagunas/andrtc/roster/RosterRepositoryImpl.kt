@@ -57,7 +57,10 @@ class RosterRepositoryImpl(
         return updatedRows == 2
     }
 
-    /** Every word of the query has to appear in the username, the first name or the last name, in any order. */
+    /**
+     * Every word of the query has to appear in the username, the first name or the last name, in any order.
+     * Emails only match in full: a partial match on a common domain would return most of the users.
+     */
     override fun findByUsernameOrName(ownerId: Long, query: String): List<JoinedRoster> {
         val words = query.split(WHITESPACE).filter { it.isNotEmpty() }
         if (words.isEmpty()) {
@@ -65,11 +68,12 @@ class RosterRepositoryImpl(
         }
 
         val params = MapSqlParameterSource("owner", ownerId)
+            .addValue("email", query.trim())
         words.forEachIndexed { index, word -> params.addValue("word$index", "%${escapeLike(word)}%") }
-        val wordConditions = words.indices.joinToString("") { index ->
-            " AND CONCAT_WS(' ', USERNAME, FIRST_NAME, LAST_NAME) LIKE :word$index ESCAPE '!'"
+        val wordConditions = words.indices.joinToString(" AND ") { index ->
+            "CONCAT_WS(' ', USERNAME, FIRST_NAME, LAST_NAME) LIKE :word$index ESCAPE '!'"
         }
-        return jdbcTemplate.query(FIND_CONTACTS + wordConditions, params, rowMapper.searchContact())
+        return jdbcTemplate.query("$FIND_CONTACTS AND (EMAIL = :email OR ($wordConditions))", params, rowMapper.searchContact())
     }
 
     private fun escapeLike(text: String): String = text.replace(LIKE_SPECIAL_CHARACTERS) { "!${it.value}" }
