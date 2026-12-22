@@ -1,0 +1,31 @@
+package cat.xlagunas.andrtc.social
+
+import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RestController
+
+/** `/auth/...` is public. Errors are written here: `sendError` would replace the body with the generic one. */
+@RestController
+class SocialController(
+    private val socialService: SocialService,
+    private val nonces: NonceService
+) {
+
+    @PostMapping("/auth/social/nonce")
+    fun nonce() = NonceDto(nonces.issue())
+
+    @PostMapping("/auth/social")
+    fun login(@RequestBody request: SocialRequest): SocialResult = socialService.login(request)
+
+    @ExceptionHandler(SocialException::class)
+    fun refused(e: SocialException): ResponseEntity<SocialErrorDto> = error(e.code, e.suggestion)
+
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    fun unreadable(): ResponseEntity<SocialErrorDto> = error(SocialErrorCode.INVALID_REQUEST)
+
+    private fun error(code: SocialErrorCode, suggestion: Suggestion? = null): ResponseEntity<SocialErrorDto> =
+        ResponseEntity.status(code.status).body(SocialErrorDto(code, suggestion))
+}
