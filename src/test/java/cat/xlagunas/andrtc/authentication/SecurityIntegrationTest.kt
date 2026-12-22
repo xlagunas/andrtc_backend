@@ -39,6 +39,9 @@ class SecurityIntegrationTest {
     @Value("\${jwt.header}")
     private lateinit var tokenHeader: String
 
+    @Value("\${jwt.secret}")
+    private lateinit var jwtSecret: String
+
     @MockitoBean
     private lateinit var pushNotificationService: PushNotificationService
 
@@ -82,7 +85,7 @@ class SecurityIntegrationTest {
     fun `expired token returns 401`() {
         val username = registerUser().username
         val expiredUtil = JwtTokenUtil().apply {
-            ReflectionTestUtils.setField(this, "secret", "secret") // same as src/test/resources
+            ReflectionTestUtils.setField(this, "secret", jwtSecret)
             ReflectionTestUtils.setField(this, "expiration", -60L)
         }
         val expired = expiredUtil.generateToken(UserDto(username = username))

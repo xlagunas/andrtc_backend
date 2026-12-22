@@ -76,6 +76,14 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
+            set -e
             cd /opt/andrtc_backend
+            # The JWT key is generated on the server and never leaves it. To rotate it, delete
+            # the JWT_SECRET line from .env and deploy again (every user has to log in again).
+            if ! grep -q '^JWT_SECRET=.' .env; then
+              secret="$(openssl rand -base64 64 | tr -d '\n')"
+              [ "${#secret}" -eq 88 ]
+              printf '\nJWT_SECRET=%s\n' "$secret" >> .env
+            fi
             docker compose pull
             docker compose up -d --remove-orphans

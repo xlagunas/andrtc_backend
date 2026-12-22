@@ -10,8 +10,11 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertDoesNotThrow
+import org.junit.jupiter.api.assertThrows
 import org.springframework.test.util.ReflectionTestUtils
 import java.time.Instant
+import java.util.Base64
 import java.util.Date
 
 class JwtTokenUtilTest {
@@ -131,6 +134,27 @@ class JwtTokenUtilTest {
     fun `refresh of an invalid token returns null`() {
         assertNull(jwtTokenUtil.refreshToken("garbage"))
         assertNull(jwtTokenUtil.refreshToken(null))
+    }
+
+    @Test
+    fun `strong base64 secret is accepted`() {
+        ReflectionTestUtils.setField(jwtTokenUtil, "secret", Base64.getEncoder().encodeToString(ByteArray(64)))
+
+        assertDoesNotThrow { jwtTokenUtil.checkSecret() }
+    }
+
+    @Test
+    fun `short, blank or non base64 secrets stop the startup without leaking the value`() {
+        val tooShort = Base64.getEncoder().encodeToString(ByteArray(63))
+
+        listOf("secret", "", tooShort, "not base64!").forEach { weak ->
+            ReflectionTestUtils.setField(jwtTokenUtil, "secret", weak)
+
+            val error = assertThrows<IllegalStateException> { jwtTokenUtil.checkSecret() }
+
+            assertTrue(error.message!!.contains("JWT_SECRET"))
+            if (weak.length > 10) assertFalse(error.message!!.contains(weak))
+        }
     }
 
     private companion object {
