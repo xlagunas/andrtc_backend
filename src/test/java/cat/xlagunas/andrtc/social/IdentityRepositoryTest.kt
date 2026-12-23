@@ -42,6 +42,18 @@ class IdentityRepositoryTest {
     }
 
     @Test
+    fun `an identity keeps the date it was linked`() {
+        identities.insert(newUser(), "google", subject)
+
+        // Both dates come from the database clock.
+        val age = jdbcTemplate.queryForObject(
+            "SELECT TIMESTAMPDIFF(SECOND, CREATED_AT, NOW()) FROM USER_IDENTITY WHERE SUBJECT = ?",
+            Long::class.javaObjectType, subject
+        )
+        assertThat(age).isBetween(0L, 60L)
+    }
+
+    @Test
     fun `an unknown identity gives null`() {
         assertThat(identities.findUserId("google", subject)).isNull()
         assertThat(identities.findSubject(newUser(), "google")).isNull()
