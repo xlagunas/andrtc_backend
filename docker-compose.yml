@@ -31,6 +31,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?cal definir JWT_SECRET al fitxer .env}
       GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+      TURN_HOST: ${TURN_HOST:-turn.viv.xlagunas.dev}
+      TURN_SECRET: ${TURN_SECRET:?cal definir TURN_SECRET al fitxer .env}
       FIREBASE_CREDENTIALS_FILE: /run/firebase/service-account.json
     volumes:
       # Clau del compte de servei de Firebase: es posa a mà al servidor, mai al repo.
@@ -41,6 +43,49 @@ services:
     networks:
       - web               # perquè Caddy hi arribi (resol per l'àlies "viv-backend")
       - internal          # per parlar amb la DB
+
+  # Relay de les trucades quan els mòbils no es poden connectar directament.
+  # No passa per Caddy (el TURN no és HTTP): escolta directament a la xarxa del host.
+  # Ports que han d'estar oberts al firewall: 3478 udp+tcp i 49160-49359 udp.
+  coturn:
+    image: coturn/coturn:4.19.2
+    restart: unless-stopped
+    network_mode: host        # publicar centenars de ports UDP amb Docker és lent
+    mem_limit: 256m
+    command:
+      - --log-file=stdout
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49359
+      - --realm=${TURN_HOST:-turn.viv.xlagunas.dev}
+      # Credencials temporals que signa el backend amb el mateix secret.
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:?cal definir TURN_SECRET al fitxer .env}
+      - --fingerprint
+      - --no-tls
+      # Límits: assignacions per usuari i en total, i bytes/s per sessió i en total.
+      - --user-quota=40
+      - --total-quota=200
+      - --max-bps=500000
+      - --bps-capacity=12500000
+      # Mai cap a adreces privades: ni la base de dades, ni altres contenidors, ni localhost.
+      - --no-tcp-relay
+      - --no-multicast-peers
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=::1
+      - --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   db-data:

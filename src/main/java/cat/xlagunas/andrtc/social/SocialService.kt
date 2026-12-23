@@ -22,9 +22,10 @@ class SocialService(
 
     fun login(request: SocialRequest): SocialResult {
         val identity = verified(request.provider, request.idToken)
+        val emailTaken = isEmailTaken(identity)
         identities.findUserId(identity.provider, identity.subject)?.let { return startSession(it, identity) }
 
-        val email = newUserEmail(identity)
+        val email = newUserEmail(identity, emailTaken)
         return SocialResult(
             SocialStatus.REGISTRATION_REQUIRED,
             suggestion = suggestion(email, identity.firstName, identity.lastName, email, identity)
@@ -38,10 +39,11 @@ class SocialService(
         if (username.isEmpty() || firstname.isEmpty()) fail(SocialErrorCode.INVALID_REQUEST)
 
         val identity = verified(request.provider, request.idToken)
+        val emailTaken = isEmailTaken(identity)
         // A retry after a lost response: the account is already there.
         identities.findUserId(identity.provider, identity.subject)?.let { return startSession(it, identity) }
 
-        val email = newUserEmail(identity)
+        val email = newUserEmail(identity, emailTaken)
         val user = User(
             username = username,
             firstname = firstname,
@@ -148,11 +150,17 @@ class SocialService(
         return identity
     }
 
+    /**
+     * Ask before looking for the identity. Both are saved together, so when another request has just
+     * registered this same person, whoever sees the email taken also finds the identity.
+     */
+    private fun isEmailTaken(identity: VerifiedIdentity) = identity.email?.let(userRepository::emailExists) ?: false
+
     /** The email of somebody without an account here, when it can be used to create one. */
-    private fun newUserEmail(identity: VerifiedIdentity): String {
+    private fun newUserEmail(identity: VerifiedIdentity, emailTaken: Boolean): String {
         val email = identity.email
         if (email == null || !identity.emailVerified) fail(SocialErrorCode.EMAIL_NOT_VERIFIED)
-        if (userRepository.emailExists(email)) fail(SocialErrorCode.EMAIL_IN_USE)
+        if (emailTaken) fail(SocialErrorCode.EMAIL_IN_USE)
         return email
     }
 

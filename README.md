@@ -52,6 +52,25 @@ file. It is a secret and this repository is public: never commit it.
 
 In order to run the tests, just ```./gradlew test```
 
+### Calls (TURN server)
+
+When two phones cannot reach each other directly, the call goes through `coturn`, which runs from
+`docker-compose.yml`. `GET /call/ice-servers` gives each user a credential for it that lasts 24 hours,
+signed with `TURN_SECRET`, which both share.
+
+`docker compose` needs `TURN_SECRET` in `.env`; the deploy workflow creates it in production. For local
+development:
+
+```
+printf '\nTURN_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
+```
+
+`TURN_HOST` is the public name of the server (`turn.viv.xlagunas.dev` by default). It must point straight
+at the VPS: TURN is not HTTP, so it does not go through Caddy. The firewall has to let in **3478 UDP and
+TCP** and **49160-49359 UDP**.
+
+Running the jar or the IDE configuration without these variables works: the list of servers is empty.
+
 ## Deployment
 
 This section is currently under construction
