@@ -1,7 +1,9 @@
 package cat.xlagunas.andrtc
 
 import cat.xlagunas.andrtc.authentication.JwtTokenUtil
+import cat.xlagunas.andrtc.user.User
 import cat.xlagunas.andrtc.user.UserDto
+import cat.xlagunas.andrtc.user.UserRepository
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -31,6 +33,9 @@ class ErrorStatusIntegrationTest {
 
     @Autowired
     private lateinit var jwtTokenUtil: JwtTokenUtil
+
+    @Autowired
+    private lateinit var userRepository: UserRepository
 
     @Test
     fun `registering a taken username returns 409`() {
@@ -84,6 +89,57 @@ class ErrorStatusIntegrationTest {
         val token = jwtTokenUtil.generateToken(UserDto(username = "deleted-" + UUID.randomUUID()))
 
         assertThat(call(HttpMethod.GET, "/user/", token = token).statusCode).isEqualTo(HttpStatus.UNAUTHORIZED)
+    }
+
+    @Test
+    fun `registering without a password returns 400 and creates nothing`() {
+        val username = "user-" + UUID.randomUUID().toString().take(12)
+        val withoutPassword = objectMapper.writeValueAsString(
+            mapOf("username" to username, "firstname" to "Test", "lastname" to "User", "email" to "$username@example.com")
+        )
+
+        assertThat(call(HttpMethod.PUT, "/user/", withoutPassword).statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(call(HttpMethod.PUT, "/user/", user(username)).statusCode).isEqualTo(HttpStatus.CREATED)
+    }
+
+    @Test
+    fun `registering with a blank password returns 400 and creates nothing`() {
+        val username = "user-" + UUID.randomUUID().toString().take(12)
+
+        listOf("", "   ").forEach { password ->
+            assertThat(call(HttpMethod.PUT, "/user/", user(username, password)).statusCode)
+                .isEqualTo(HttpStatus.BAD_REQUEST)
+        }
+        assertThat(call(HttpMethod.PUT, "/user/", user(username)).statusCode).isEqualTo(HttpStatus.CREATED)
+    }
+
+    @Test
+    fun `changing to a blank password returns 400 and keeps the old one`() {
+        val username = register()
+        val token = login(username)
+
+        listOf("", "   ").forEach { password ->
+            val body = objectMapper.writeValueAsString(mapOf("password" to password))
+            assertThat(call(HttpMethod.POST, "/user/password", body, token).statusCode)
+                .isEqualTo(HttpStatus.BAD_REQUEST)
+        }
+        assertThat(call(HttpMethod.POST, "/auth", user(username)).statusCode).isEqualTo(HttpStatus.OK)
+    }
+
+    @Test
+    fun `a user without password cannot log in`() {
+        val username = "user-" + UUID.randomUUID().toString().take(12)
+        userRepository.insertUser(
+            User(username, "Test", "User", "$username@example.com", null, password = null, modifiedDate = null, socialLogin = true)
+        )
+
+        listOf(
+            user(username, password = "x"),
+            user(username, password = ""),
+            objectMapper.writeValueAsString(mapOf("username" to username))
+        ).forEach { body ->
+            assertThat(call(HttpMethod.POST, "/auth", body).statusCode).describedAs(body).isEqualTo(HttpStatus.UNAUTHORIZED)
+        }
     }
 
     private fun assertExposesNoInternals(response: ResponseEntity<String>) {
