@@ -85,6 +85,13 @@ jobs:
               [ "${#secret}" -eq 88 ]
               printf '\nJWT_SECRET=%s\n' "$secret" >> .env
             fi
+            # Shared by the backend and coturn, which run from this same file. To rotate it, delete
+            # the TURN_SECRET line from .env and deploy again.
+            if ! grep -q '^TURN_SECRET=.' .env; then
+              secret="$(openssl rand -hex 32)"
+              [ "${#secret}" -eq 64 ]
+              printf '\nTURN_SECRET=%s\n' "$secret" >> .env
+            fi
             # Holds the Firebase key, put there by hand (see README). Created here so that
             # Docker does not create it owned by root.
             mkdir -p firebase

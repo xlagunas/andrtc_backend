@@ -20,8 +20,13 @@ import org.springframework.web.bind.annotation.RestController
 class CallController(
     private val tokenService: TokenService,
     private val pushNotificationService: PushNotificationService,
-    private val callService: CallService
+    private val callService: CallService,
+    private val iceServerService: IceServerService
 ) {
+
+    @RequestMapping(value = ["/ice-servers"], method = [RequestMethod.GET])
+    fun getIceServers(principal: UsernamePasswordAuthenticationToken): IceServersDto =
+        IceServersDto(iceServerService.iceServersFor(AuthenticationUtils.getPrincipalId(principal)))
 
     @RequestMapping(value = ["/"], method = [RequestMethod.PUT])
     fun createCall(

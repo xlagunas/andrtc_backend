@@ -6,6 +6,7 @@ import cat.xlagunas.andrtc.push.PushMessageData
 import cat.xlagunas.andrtc.push.PushNotificationService
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.matchesPattern
 import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -423,6 +424,24 @@ class ControllersIntegrationTest {
 
         mockMvc.perform(post("/call/$callId/join").header(tokenHeader, callee.token))
             .andExpect(status().isOk)
+    }
+
+    @Test
+    fun `ice servers carry a turn credential of the user who asks`() {
+        val user = createUser()
+
+        mockMvc.perform(get("/call/ice-servers").header(tokenHeader, user.token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.iceServers[0].urls[0]").value("stun:turn.test:3478"))
+            .andExpect(jsonPath("$.iceServers[0].username").doesNotExist())
+            .andExpect(jsonPath("$.iceServers[1].urls[0]").value("turn:turn.test:3478?transport=udp"))
+            .andExpect(jsonPath("$.iceServers[1].username").value(matchesPattern("\\d+:${user.id}")))
+            .andExpect(jsonPath("$.iceServers[1].credential").isNotEmpty)
+    }
+
+    @Test
+    fun `ice servers need a session`() {
+        mockMvc.perform(get("/call/ice-servers")).andExpect(status().isUnauthorized)
     }
 
     // ---- helpers -----------------------------------------------------------------------
