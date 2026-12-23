@@ -2,10 +2,12 @@ package cat.xlagunas.andrtc
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.core.env.Environment
 import org.springframework.core.io.ClassPathResource
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.datasource.DriverManagerDataSource
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator
@@ -41,6 +43,8 @@ class SchemaMigrationTest {
             assertThat(row["USERNAME"]).isEqualTo("old-user")
             assertThat(row["PASSWORD"]).isEqualTo("hash")
             assertThat(row["PROFILE_PIC"]).isEqualTo("p")
+            assertThat(row["SOCIAL_LOGIN"]).isEqualTo(false)
+            assertThrows<DataIntegrityViolationException> { jdbc.update("UPDATE USER SET PASSWORD = NULL") }
             assertThat(jdbc.column("USER", "PASSWORD")["IS_NULLABLE"]).isEqualTo("YES")
             assertThat((jdbc.column("USER", "PROFILE_PIC")["CHARACTER_MAXIMUM_LENGTH"] as Number).toLong())
                 .isEqualTo(1024L)

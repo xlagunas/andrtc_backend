@@ -86,7 +86,7 @@ abstract class SocialIntegrationTestBase {
     /** A user who registered with Google, so without a password. */
     protected fun googleUser(subject: String, picture: String? = null): Long {
         val id = userRepository.insertUser(
-            User(subject, "Test", "User", "$subject@example.com", picture, password = null, modifiedDate = null)
+            User(subject, "Test", "User", "$subject@example.com", picture, password = null, modifiedDate = null, socialLogin = true)
         )
         jdbcTemplate.update(
             "INSERT INTO USER_IDENTITY (USER_ID, PROVIDER, SUBJECT) VALUES (?, 'google', ?)", id, subject

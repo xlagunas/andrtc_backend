@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.crypto.password.NoOpPasswordEncoder
 import org.springframework.test.annotation.Rollback
@@ -72,7 +73,7 @@ class UserRepositoryImplTest {
     @Rollback
     @Transactional
     fun givenNonValidUser_whenUpdatePassword_thenFailed() {
-        val state = userRepository.updatePassword(100, "newPass")
+        val state = userRepository.updatePassword(-1, "newPass")
 
         assertFalse(state)
     }
@@ -93,10 +94,25 @@ class UserRepositoryImplTest {
     @Test
     @Rollback
     @Transactional
-    fun `a user without password is stored with a null one`() {
-        val id = userRepository.insertUser(user.copy(password = null))
+    fun `a user with social login can have no password`() {
+        val id = userRepository.insertUser(user.copy(password = null, socialLogin = true))
 
         assertThat(userRepository.findUser(id).password).isNull()
+        assertThat(userRepository.findUser(id).socialLogin).isTrue()
+    }
+
+    @Test
+    @Rollback
+    @Transactional
+    fun `the database refuses a user with neither password nor social login`() {
+        assertThrows<DataIntegrityViolationException> { userRepository.insertUser(user.copy(password = null)) }
+
+        val id = userRepository.insertUser(user)
+        listOf(null, "").forEach { password ->
+            assertThrows<DataIntegrityViolationException> {
+                template!!.update("UPDATE USER SET PASSWORD = ? WHERE ID = ?", password, id)
+            }
+        }
     }
 
     @Test

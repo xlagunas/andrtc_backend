@@ -49,7 +49,8 @@ class SocialService(
             email = email,
             profilePic = PicturePolicy.accepted(identity.picture),
             password = null,
-            modifiedDate = null
+            modifiedDate = null,
+            socialLogin = true
         )
         val userId = try {
             createUser(user, identity)
@@ -68,6 +69,8 @@ class SocialService(
         } else {
             try {
                 transactions.executeWithoutResult {
+                    // First, so that two links of the same user wait for each other instead of deadlocking.
+                    userRepository.enableSocialLogin(userId)
                     identities.insert(userId, identity.provider, identity.subject)
                     spend(identity)
                 }

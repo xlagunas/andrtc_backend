@@ -32,6 +32,28 @@ class SocialLinkIntegrationTest : SocialIntegrationTestBase() {
     }
 
     @Test
+    fun `linking marks the user as having social login and keeps the password`() {
+        val user = newLoggedInUser()
+        assertThat(userRepository.findUser(user.id).socialLogin).isFalse()
+
+        link(idToken(newSubject()), user.session)
+
+        assertThat(userRepository.findUser(user.id).socialLogin).isTrue()
+        assertThat(userRepository.findUser(user.id).password).isNotBlank()
+    }
+
+    @Test
+    fun `a refused link leaves the user without social login`() {
+        val subject = newSubject()
+        googleUser(subject)
+        val user = newLoggedInUser()
+
+        link(idToken(subject), user.session)
+
+        assertThat(userRepository.findUser(user.id).socialLogin).isFalse()
+    }
+
+    @Test
     fun `needs a session`() {
         val subject = newSubject()
 
@@ -148,6 +170,8 @@ class SocialLinkIntegrationTest : SocialIntegrationTestBase() {
             assertThat(responses.map { it.status }).containsExactlyInAnyOrder(204, 409)
             assertError(responses.first { it.status == 409 }, 409, SocialErrorCode.IDENTITY_IN_USE)
             assertThat(identities(subject)).isEqualTo(1)
+            // Only the one who got the account is marked.
+            assertThat(users.map { userRepository.findUser(it.id).socialLogin }).containsExactlyInAnyOrder(true, false)
         }
     }
 

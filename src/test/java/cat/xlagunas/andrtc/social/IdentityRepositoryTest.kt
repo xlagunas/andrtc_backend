@@ -99,7 +99,7 @@ class IdentityRepositoryTest {
     private fun newUser(): Long {
         val name = "user-" + UUID.randomUUID().toString().take(12)
         return userRepository.insertUser(
-            User(name, "Test", "User", "$name@example.com", null, password = null, modifiedDate = null)
+            User(name, "Test", "User", "$name@example.com", null, password = null, modifiedDate = null, socialLogin = true)
         )
     }
 }

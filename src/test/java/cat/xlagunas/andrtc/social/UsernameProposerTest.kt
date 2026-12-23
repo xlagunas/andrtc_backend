@@ -80,7 +80,7 @@ class UsernameProposerTest {
 
     private fun existing(username: String) {
         userRepository.insertUser(
-            User(username, "Test", "User", "$username-$s@example.com", null, password = null, modifiedDate = null)
+            User(username, "Test", "User", "$username-$s@example.com", null, password = null, modifiedDate = null, socialLogin = true)
         )
     }
 }

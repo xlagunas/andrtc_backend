@@ -35,6 +35,7 @@ class UserRepositoryImpl(private val jdbcTemplate: JdbcTemplate,
             parameters["PASSWORD"] = user.password?.let(passwordEncoder::encode)
             parameters["PROFILE_PIC"] = user.profilePic ?: ""
             parameters["LAST_PASSWORD_UPDATE"] = Timestamp.from(Instant.now().truncatedTo(ChronoUnit.SECONDS))
+            parameters["SOCIAL_LOGIN"] = user.socialLogin
 
             return simpleJdbcInsert.executeAndReturnKey(parameters).toLong()
         } catch (ex: DuplicateKeyException) {
@@ -80,6 +81,10 @@ class UserRepositoryImpl(private val jdbcTemplate: JdbcTemplate,
         return affectedRows > 0
     }
 
+    override fun enableSocialLogin(userId: Long) {
+        jdbcTemplate.update(ENABLE_SOCIAL_LOGIN, userId)
+    }
+
     override fun updateProfilePic(userId: Long, profilePic: String): Boolean {
         val affectedRows = jdbcTemplate.update(UPDATE_PROFILE_PIC, profilePic, userId)
         return affectedRows > 0
@@ -100,6 +105,7 @@ class UserRepositoryImpl(private val jdbcTemplate: JdbcTemplate,
         private val COUNT_BY_USERNAME = "SELECT COUNT(*) FROM USER WHERE USERNAME = ?"
         private val COUNT_BY_EMAIL = "SELECT COUNT(*) FROM USER WHERE EMAIL = ?"
         private val UPDATE_PASSWORD = "UPDATE USER SET PASSWORD = ?, LAST_PASSWORD_UPDATE = ? WHERE ID = ?"
+        private val ENABLE_SOCIAL_LOGIN = "UPDATE USER SET SOCIAL_LOGIN = TRUE WHERE ID = ?"
         private val UPDATE_PROFILE_PIC = "UPDATE USER SET PROFILE_PIC = ? WHERE ID = ?"
     }
 

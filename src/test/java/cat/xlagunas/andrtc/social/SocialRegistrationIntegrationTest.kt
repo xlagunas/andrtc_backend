@@ -171,6 +171,20 @@ class SocialRegistrationIntegrationTest : SocialIntegrationTestBase() {
     }
 
     @Test
+    fun `the user has no password, social login and an identity`() {
+        val subject = newSubject()
+        assertThat(register(idToken(subject), "typed-$subject").status).isEqualTo(200)
+
+        assertThat(
+            count(
+                "SELECT COUNT(*) FROM USER u JOIN USER_IDENTITY i ON i.USER_ID = u.ID " +
+                    "WHERE i.SUBJECT = ? AND u.PASSWORD IS NULL AND u.SOCIAL_LOGIN",
+                subject
+            )
+        ).isEqualTo(1)
+    }
+
+    @Test
     fun `cannot log in with a password`() {
         val subject = newSubject()
         assertThat(register(idToken(subject), "typed-$subject").status).isEqualTo(200)

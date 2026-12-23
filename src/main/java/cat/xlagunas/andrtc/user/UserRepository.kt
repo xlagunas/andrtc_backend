@@ -24,5 +24,8 @@ interface UserRepository {
 
     fun updatePassword(userId: Long, password: String): Boolean
 
+    /** From now on the user may have no password. */
+    fun enableSocialLogin(userId: Long)
+
     fun updateProfilePic(userId: Long, thumbnail: String): Boolean
 }

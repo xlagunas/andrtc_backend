@@ -28,7 +28,7 @@ class UserController(@field:Autowired
     @Throws(ExistingUserException::class)
     internal fun createUser(@RequestBody userDto: UserDto) {
         // Only a social registration may create a user without a password.
-        if (userDto.password == null) throw ResponseStatusException(HttpStatus.BAD_REQUEST)
+        if (userDto.password.isNullOrBlank()) throw ResponseStatusException(HttpStatus.BAD_REQUEST)
         userService.createUser(userDto)
     }
 
@@ -44,6 +44,7 @@ class UserController(@field:Autowired
     internal fun changePassword(principal: UsernamePasswordAuthenticationToken, @RequestBody newUserData: UserDto) {
         val principalId = AuthenticationUtils.getPrincipalId(principal)
         val password = newUserData.password ?: throw DataIntegrityViolationException("Request could not be performed")
+        if (password.isBlank()) throw ResponseStatusException(HttpStatus.BAD_REQUEST)
         if (userService.updatePassword(principalId, password)) {
             return
         } else {
