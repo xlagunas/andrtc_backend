@@ -88,8 +88,10 @@ class SocialService(
         val owner = identities.findUserId(identity.provider, identity.subject)
         if (owner == userId) return true
         if (owner != null) fail(SocialErrorCode.IDENTITY_IN_USE)
-        if (identities.findSubject(userId, identity.provider) != null) fail(SocialErrorCode.ALREADY_LINKED)
-        return false
+        // Another request may have linked this same account since the line above.
+        val linked = identities.findSubject(userId, identity.provider)
+        if (linked != null && linked != identity.subject) fail(SocialErrorCode.ALREADY_LINKED)
+        return linked != null
     }
 
     /** A trimmed name, empty when it is missing. */

@@ -1,10 +1,29 @@
 package cat.xlagunas.andrtc.social
 
+import cat.xlagunas.andrtc.authentication.JwtTokenUtil
+import cat.xlagunas.andrtc.support.FakeGoogle
+import cat.xlagunas.andrtc.user.UserService
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.doReturn
+import org.mockito.Mockito.spy
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpMethod
+import org.springframework.transaction.support.TransactionTemplate
 
 class SocialLinkIntegrationTest : SocialIntegrationTestBase() {
+
+    @Autowired
+    private lateinit var nonceService: NonceService
+
+    @Autowired
+    private lateinit var userService: UserService
+
+    @Autowired
+    private lateinit var jwtTokenUtil: JwtTokenUtil
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
 
     @Test
     fun `after EMAIL_IN_USE, a password login links with the same token`() {
@@ -142,6 +161,25 @@ class SocialLinkIntegrationTest : SocialIntegrationTestBase() {
         val response = call(HttpMethod.POST, "/user/identities", "{", newLoggedInUser().session)
 
         assertError(response, 400, SocialErrorCode.INVALID_REQUEST)
+    }
+
+    @Test
+    fun `the same link finishing between the two checks is not a conflict`() {
+        val subject = newSubject()
+        val user = newLoggedInUser()
+        assertThat(link(idToken(subject), user.session).status).isEqualTo(204)
+        // The first look at the identity happened just before the other request committed it.
+        val lateReader = spy(IdentityRepository(jdbcTemplate))
+        doReturn(null).doCallRealMethod().`when`(lateReader).findUserId("google", subject)
+        val service = SocialService(
+            mapOf("google" to GoogleIdTokenVerifier(listOf(FakeGoogle.CLIENT_ID), google.jwkSetUri)),
+            nonceService, lateReader, UsernameProposer(userRepository),
+            userRepository, userService, jwtTokenUtil, transactionTemplate
+        )
+
+        service.link(user.id, SocialRequest("google", idToken(subject)))
+
+        assertThat(identities(subject)).isEqualTo(1)
     }
 
     @Test
