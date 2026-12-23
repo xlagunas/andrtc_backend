@@ -27,6 +27,10 @@ To run the jar or the IDE configuration directly, set it as an environment varia
 deploy workflow generates it on the server the first time. To rotate it, delete the `JWT_SECRET` line
 from `/opt/andrtc_backend/.env` and deploy again; every user has to log in again.
 
+`GOOGLE_CLIENT_IDS` turns on Google login: the comma-separated client IDs whose tokens are accepted.
+They are not secrets. Without it, Google login answers `UNSUPPORTED_PROVIDER` and password login works
+as always.
+
 ### Push notifications
 
 Devices are notified of calls and friend requests through the Firebase Cloud Messaging HTTP v1 API,

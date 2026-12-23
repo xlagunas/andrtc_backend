@@ -2,6 +2,8 @@ package cat.xlagunas.andrtc.user
 
 import java.sql.Time
 import java.sql.Timestamp
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Calendar
 import java.util.HashMap
 import java.util.Optional
@@ -24,15 +26,16 @@ class UserRepositoryImpl(private val jdbcTemplate: JdbcTemplate,
             val simpleJdbcInsert = SimpleJdbcInsert(jdbcTemplate)
             simpleJdbcInsert.withTableName("USER")
                     .usingGeneratedKeyColumns("ID")
-            val parameters = HashMap<String, Any>()
+            val parameters = HashMap<String, Any?>()
             parameters["ID"] = user.id
             parameters["EMAIL"] = user.email
             parameters["USERNAME"] = user.username
             parameters["FIRST_NAME"] = user.firstname
             parameters["LAST_NAME"] = user.lastname
-            parameters["PASSWORD"] = passwordEncoder.encode(user.password)
+            parameters["PASSWORD"] = user.password?.let(passwordEncoder::encode)
             parameters["PROFILE_PIC"] = user.profilePic ?: ""
-            parameters["LAST_PASSWORD_UPDATE"] = Timestamp.from(Calendar.getInstance().toInstant())
+            parameters["LAST_PASSWORD_UPDATE"] = Timestamp.from(Instant.now().truncatedTo(ChronoUnit.SECONDS))
+            parameters["SOCIAL_LOGIN"] = user.socialLogin
 
             return simpleJdbcInsert.executeAndReturnKey(parameters).toLong()
         } catch (ex: DuplicateKeyException) {
@@ -65,10 +68,21 @@ class UserRepositoryImpl(private val jdbcTemplate: JdbcTemplate,
         return jdbcTemplate.query(SEARCH_USERS_BY_USERNAME, arrayOf("%$username%"), rowMapper.searchUsersRowMapper)
     }
 
+    override fun usernameExists(username: String): Boolean = exists(COUNT_BY_USERNAME, username)
+
+    override fun emailExists(email: String): Boolean = exists(COUNT_BY_EMAIL, email)
+
+    private fun exists(countQuery: String, value: String): Boolean =
+        jdbcTemplate.queryForObject(countQuery, Long::class.javaObjectType, value)!! > 0
+
     override fun updatePassword(userId: Long, password: String): Boolean {
         val currentTime = Time.from(Calendar.getInstance().toInstant())
         val affectedRows = jdbcTemplate.update(UPDATE_PASSWORD, passwordEncoder.encode(password), currentTime, userId)
         return affectedRows > 0
+    }
+
+    override fun enableSocialLogin(userId: Long) {
+        jdbcTemplate.update(ENABLE_SOCIAL_LOGIN, userId)
     }
 
     override fun updateProfilePic(userId: Long, profilePic: String): Boolean {
@@ -88,7 +102,10 @@ class UserRepositoryImpl(private val jdbcTemplate: JdbcTemplate,
         private val FIND_USER_BY_ID = "SELECT * FROM USER WHERE ID = ?"
         private val FIND_USER_BY_USERNAME = "SELECT * FROM USER WHERE USERNAME = ?"
         private val SEARCH_USERS_BY_USERNAME = "SELECT * FROM USER WHERE USERNAME LIKE ?"
+        private val COUNT_BY_USERNAME = "SELECT COUNT(*) FROM USER WHERE USERNAME = ?"
+        private val COUNT_BY_EMAIL = "SELECT COUNT(*) FROM USER WHERE EMAIL = ?"
         private val UPDATE_PASSWORD = "UPDATE USER SET PASSWORD = ?, LAST_PASSWORD_UPDATE = ? WHERE ID = ?"
+        private val ENABLE_SOCIAL_LOGIN = "UPDATE USER SET SOCIAL_LOGIN = TRUE WHERE ID = ?"
         private val UPDATE_PROFILE_PIC = "UPDATE USER SET PROFILE_PIC = ? WHERE ID = ?"
     }
 

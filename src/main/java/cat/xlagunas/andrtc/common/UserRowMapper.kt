@@ -18,7 +18,8 @@ class UserRowMapper {
                     lastname = (rs.getString(rs.findColumn("LAST_NAME"))),
                     password = (rs.getString(rs.findColumn("PASSWORD"))),
                     profilePic = (rs.getString(rs.findColumn("PROFILE_PIC"))),
-                    modifiedDate = (rs.getTimestamp(rs.findColumn("LAST_PASSWORD_UPDATE")).toInstant()))
+                    modifiedDate = (rs.getTimestamp(rs.findColumn("LAST_PASSWORD_UPDATE")).toInstant()),
+                    socialLogin = (rs.getBoolean(rs.findColumn("SOCIAL_LOGIN"))))
         }
     }
 
