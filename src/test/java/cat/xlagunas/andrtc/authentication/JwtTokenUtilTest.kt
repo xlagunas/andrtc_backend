@@ -1,8 +1,12 @@
 package cat.xlagunas.andrtc.authentication
 
 import cat.xlagunas.andrtc.user.UserDto
-import io.jsonwebtoken.Jwts
-import io.jsonwebtoken.SignatureAlgorithm
+import com.nimbusds.jose.JWSAlgorithm
+import com.nimbusds.jose.JWSHeader
+import com.nimbusds.jose.crypto.MACSigner
+import com.nimbusds.jwt.JWTClaimsSet
+import com.nimbusds.jwt.PlainJWT
+import com.nimbusds.jwt.SignedJWT
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -85,23 +89,69 @@ class JwtTokenUtilTest {
         assertTrue(jwtTokenUtil.validateToken(token, userWithOlderPassword))
     }
 
+    /** Users keep their session through the move from jjwt: this token was made by jjwt 0.9.1 with [SECRET]. */
     @Test
-    fun `token signed with another secret is rejected`() {
-        val forged = Jwts.builder()
-            .setClaims(mapOf("sub" to "john", "created" to Instant.now().toEpochMilli()))
-            .setExpiration(Date.from(Instant.now().plusSeconds(3600)))
-            .signWith(SignatureAlgorithm.HS512, "another-secret")
-            .compact()
+    fun `a token issued by jjwt is still valid`() {
+        assertEquals("john", jwtTokenUtil.getUsernameFromToken(JJWT_TOKEN))
+        assertEquals(Instant.ofEpochMilli(1766620800123), jwtTokenUtil.getCreatedInstantFromToken(JJWT_TOKEN))
+        assertEquals(Instant.ofEpochSecond(4102444800), jwtTokenUtil.getExpirationInstantFromToken(JJWT_TOKEN))
+        assertTrue(jwtTokenUtil.validateToken(JJWT_TOKEN, user))
+        assertTrue(jwtTokenUtil.validateToken(jwtTokenUtil.refreshToken(JJWT_TOKEN), user))
+    }
 
-        assertNull(jwtTokenUtil.getUsernameFromToken(forged))
-        assertFalse(jwtTokenUtil.validateToken(forged, user))
+    /** The exact format jjwt wrote, so that going back to it does not log anybody out. */
+    @Test
+    fun `generated and refreshed tokens keep the format`() {
+        val token = jwtTokenUtil.generateToken(user)
+
+        listOf(token, jwtTokenUtil.refreshToken(token)!!).forEach {
+            val jwt = SignedJWT.parse(it)
+            val payload = jwt.payload.toJSONObject()
+
+            assertEquals(mapOf("alg" to "HS512"), jwt.header.toJSONObject())
+            assertEquals(setOf("sub", "created", "exp"), payload.keys)
+            assertEquals("john", payload["sub"])
+            assertEquals((payload["created"] as Number).toLong() / 1000 + 3600, (payload["exp"] as Number).toLong())
+        }
     }
 
     @Test
-    fun `unsigned token is rejected`() {
-        val unsigned = Jwts.builder().setSubject("john").compact()
+    fun `refresh carries over the claims it does not know`() {
+        val refreshed = jwtTokenUtil.refreshToken(signed { claim("audience", "web") })
 
-        assertNull(jwtTokenUtil.getUsernameFromToken(unsigned))
+        assertEquals("web", SignedJWT.parse(refreshed).jwtClaimsSet.getStringClaim("audience"))
+    }
+
+    @Test
+    fun `tokens not signed by us with HS512 are rejected`() {
+        val valid = signed()
+        val (header, payload, signature) = valid.split(".")
+        val unsigned = PlainJWT(claims()).serialize()
+        val otherPayload = signed { subject("mary") }.split(".")[1]
+
+        assertRejected("another key", signed(key = ByteArray(64)))
+        assertRejected("alg none", unsigned)
+        assertRejected("alg none with a signature", unsigned + signature)
+        assertRejected("no signature", "$header.$payload.")
+        assertRejected("payload of another token", "$header.$otherPayload.$signature")
+        assertRejected("with the Bearer prefix", "Bearer $valid")
+        assertRejected("HS256", signed(JWSAlgorithm.HS256))
+        assertRejected("HS384", signed(JWSAlgorithm.HS384))
+    }
+
+    @Test
+    fun `there is no tolerance for an expired token`() {
+        assertRejected("expired", signed { expirationTime(Date.from(Instant.now().minusSeconds(2))) })
+    }
+
+    @Test
+    fun `a token without expiry is rejected`() {
+        assertRejected("without expiry", signed { expirationTime(null) })
+    }
+
+    @Test
+    fun `an invalid token does not match a user without username`() {
+        assertFalse(jwtTokenUtil.validateToken("garbage", UserDto()))
     }
 
     @Test
@@ -109,14 +159,6 @@ class JwtTokenUtilTest {
         assertNull(jwtTokenUtil.getUsernameFromToken("not-a-jwt"))
         assertNull(jwtTokenUtil.getUsernameFromToken(""))
         assertNull(jwtTokenUtil.getUsernameFromToken(null))
-    }
-
-    @Test
-    fun `tampered payload is rejected`() {
-        val parts = jwtTokenUtil.generateToken(user).split(".")
-        val tampered = "${parts[0]}.${parts[1].reversed()}.${parts[2]}"
-
-        assertNull(jwtTokenUtil.getUsernameFromToken(tampered))
     }
 
     @Test
@@ -157,7 +199,33 @@ class JwtTokenUtilTest {
         }
     }
 
+    private fun claims(change: JWTClaimsSet.Builder.() -> Unit = {}): JWTClaimsSet =
+        JWTClaimsSet.Builder()
+            .subject("john")
+            .claim("created", Instant.now().toEpochMilli())
+            .expirationTime(Date.from(Instant.now().plusSeconds(3600)))
+            .apply(change)
+            .build()
+
+    private fun signed(
+        algorithm: JWSAlgorithm = JWSAlgorithm.HS512,
+        key: ByteArray = Base64.getDecoder().decode(SECRET),
+        change: JWTClaimsSet.Builder.() -> Unit = {}
+    ): String = SignedJWT(JWSHeader(algorithm), claims(change)).apply { sign(MACSigner(key)) }.serialize()
+
+    private fun assertRejected(name: String, token: String) {
+        assertNull(jwtTokenUtil.getUsernameFromToken(token), name)
+        assertFalse(jwtTokenUtil.validateToken(token, user), name)
+        assertNull(jwtTokenUtil.refreshToken(token), name)
+    }
+
     private companion object {
-        const val SECRET = "test-secret"
+        /** The one of the test application.properties. */
+        const val SECRET =
+            "dGVzdC1vbmx5LXNlY3JldC1uZXZlci11c2UtaXQtb3V0c2lkZS10aGUtYXV0b21hdGVkLXRlc3RzLW9mLXRoaXMtcHJvamVjdA=="
+
+        const val JJWT_TOKEN = "eyJhbGciOiJIUzUxMiJ9" +
+            ".eyJleHAiOjQxMDI0NDQ4MDAsInN1YiI6ImpvaG4iLCJjcmVhdGVkIjoxNzY2NjIwODAwMTIzfQ" +
+            ".PSVCSBIDOOGF2wIgLG5eET6HF4j2bmF_NGodnev7Q3W-IRQegiJIkftM058RzQZ-bPeoCTnGW-gVR03gj9Jb4Q"
     }
 }
