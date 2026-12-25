@@ -3,7 +3,7 @@ package cat.xlagunas.andrtc.support
 import org.springframework.boot.test.util.TestPropertyValues
 import org.springframework.context.ApplicationContextInitializer
 import org.springframework.context.ConfigurableApplicationContext
-import org.testcontainers.containers.MySQLContainer
+import org.testcontainers.mysql.MySQLContainer
 import org.testcontainers.utility.DockerImageName
 
 /**
@@ -26,7 +26,7 @@ class MariaDbContainerInitializer : ApplicationContextInitializer<ConfigurableAp
 
     private companion object {
         // Same image as docker-compose.yml; MySQLContainer only needs to be told it is MySQL-compatible.
-        val container: MySQLContainer<*> by lazy {
+        val container: MySQLContainer by lazy {
             MySQLContainer(
                 DockerImageName.parse("mariadb:12").asCompatibleSubstituteFor("mysql")
             ).withDatabaseName("viv").also { it.start() }

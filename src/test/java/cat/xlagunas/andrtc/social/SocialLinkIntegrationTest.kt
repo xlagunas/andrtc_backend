@@ -37,7 +37,7 @@ class SocialLinkIntegrationTest : SocialIntegrationTestBase() {
         assertThat(link(token, login.token).status).isEqualTo(204)
 
         val social = socialLogin(idToken(subject))
-        assertThat(social.body["status"].asText()).isEqualTo("AUTHENTICATED")
+        assertThat(social.body["status"].asString()).isEqualTo("AUTHENTICATED")
         assertThat(me(social.token).body["id"].asLong()).isEqualTo(userId)
     }
 
@@ -121,7 +121,7 @@ class SocialLinkIntegrationTest : SocialIntegrationTestBase() {
 
         assertThat(link(token, user.session).status).isEqualTo(204)
 
-        assertThat(me(user.session).body["email"].asText()).isEqualTo("${user.username}@example.com")
+        assertThat(me(user.session).body["email"].asString()).isEqualTo("${user.username}@example.com")
     }
 
     @Test

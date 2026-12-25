@@ -46,6 +46,11 @@ class GoogleIdTokenVerifierTest {
     }
 
     @Test
+    fun `a token that says it is a JWT is accepted`() {
+        assertThat(verifier.verify(google.token("a-nonce", type = "JWT")).subject).isEqualTo("sub-1")
+    }
+
+    @Test
     fun `the first name falls back to name`() {
         val identity = verifier.verify(google.token("a-nonce") {
             claim("given_name", null)
@@ -99,6 +104,7 @@ class GoogleIdTokenVerifierTest {
             "no nonce" to google.token("a-nonce") { claim("nonce", null) },
             "unsigned" to PlainJWT(google.claimsSet("a-nonce")).serialize(),
             "HS256" to hmacToken,
+            "another typ" to google.token("a-nonce", type = "logout+jwt"),
             "not a token" to "garbage"
         ).forEach { (case, token) ->
             val error = assertThrows<SocialException>(case) { verifier.verify(token) }

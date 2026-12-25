@@ -1,5 +1,6 @@
 package cat.xlagunas.andrtc.support
 
+import com.nimbusds.jose.JOSEObjectType
 import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.JWSHeader
 import com.nimbusds.jose.crypto.RSASSASigner
@@ -37,9 +38,12 @@ class FakeGoogle : AutoCloseable {
         nonce: String,
         subject: String = "sub-1",
         key: RSAKey = this.key,
+        type: String? = null,
         claims: JWTClaimsSet.Builder.() -> Unit = {}
     ): String {
-        val header = JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.keyID).build()
+        val header = JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.keyID)
+            .type(type?.let { JOSEObjectType(it) })
+            .build()
         return SignedJWT(header, claimsSet(nonce, subject, claims)).apply { sign(RSASSASigner(key)) }.serialize()
     }
 

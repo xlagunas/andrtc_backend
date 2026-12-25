@@ -5,7 +5,7 @@ import cat.xlagunas.andrtc.support.ApiClient
 import cat.xlagunas.andrtc.user.User
 import cat.xlagunas.andrtc.user.UserDto
 import cat.xlagunas.andrtc.user.UserRepository
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -143,7 +143,7 @@ class ErrorStatusIntegrationTest {
     }
 
     private fun assertExposesNoInternals(response: ResponseEntity<String>) {
-        val fields = objectMapper.readTree(response.body).fieldNames().asSequence().toSet()
+        val fields = objectMapper.readTree(response.body).propertyNames()
         assertThat(fields).containsExactlyInAnyOrder("timestamp", "status", "error", "path")
     }
 
@@ -154,7 +154,7 @@ class ErrorStatusIntegrationTest {
     }
 
     private fun login(username: String): String =
-        objectMapper.readTree(call(HttpMethod.POST, "/auth", user(username)).body)["token"].asText()
+        objectMapper.readTree(call(HttpMethod.POST, "/auth", user(username)).body)["token"].asString()
 
     private fun user(username: String, password: String = "s3cret-pass", email: String = "$username@example.com") =
         objectMapper.writeValueAsString(

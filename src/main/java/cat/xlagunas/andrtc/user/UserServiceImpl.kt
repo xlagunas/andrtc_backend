@@ -43,7 +43,7 @@ class UserServiceImpl(private var userRepository: UserRepository) : UserService 
         try {
             return findUser(username)
         } catch (e: UserNotFoundException) {
-            throw UsernameNotFoundException(e.message, e)
+            throw UsernameNotFoundException(e.message.orEmpty(), e)
         }
 
     }

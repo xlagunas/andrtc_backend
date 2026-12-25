@@ -1,8 +1,7 @@
 package cat.xlagunas.andrtc.push
 
+import cat.xlagunas.andrtc.common.appJsonMapper
 import cat.xlagunas.andrtc.token.TokenService
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.module.kotlin.KotlinModule
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import org.springframework.beans.factory.annotation.Value
@@ -21,7 +20,7 @@ class PushConfiguration {
         tokenService: TokenService
     ): PushNotificationService {
         val account = FirebaseAccount.load(credentialsFile) ?: return DisabledPushNotificationService()
-        val objectMapper = ObjectMapper().registerModules(KotlinModule.Builder().build())
+        val objectMapper = appJsonMapper()
         val repository = Retrofit.Builder()
             .baseUrl(baseUrl)
             .client(OkHttpClient.Builder().addInterceptor(authentication(account)).build())

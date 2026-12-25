@@ -5,8 +5,8 @@ import cat.xlagunas.andrtc.common.MessageType
 import cat.xlagunas.andrtc.push.FakeFirebase.Companion.fcmError
 import cat.xlagunas.andrtc.push.FakeFirebase.Companion.response
 import cat.xlagunas.andrtc.token.TokenService
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatCode
 import org.junit.jupiter.api.AfterEach
@@ -67,7 +67,7 @@ class FirebasePushTest {
     fun `sends one request per device token`() {
         service().sendPush(listOf("device-1", "device-2"), PushMessageData(MessageType.CREATE_CALL))
 
-        val tokens = List(2) { body(firebase.takeSend())["message"]["token"].asText() }
+        val tokens = List(2) { body(firebase.takeSend())["message"]["token"].asString() }
         assertThat(tokens).containsExactlyInAnyOrder("device-1", "device-2")
     }
 
@@ -79,10 +79,10 @@ class FirebasePushTest {
 
         val message = body(firebase.takeSend())["message"]
         val data = message["data"]
-        assertThat(data.fieldNames().asSequence().toList()).containsExactlyInAnyOrder("eventType", "params")
-        assertThat(data["eventType"].asText()).isEqualTo("CREATE_CALL")
-        assertThat(data["params"].isTextual).isTrue()
-        assertThat(mapper.readTree(data["params"].asText())).isEqualTo(mapper.readTree("""{"senderId":42,"content":{"callId":"abc"}}"""))
+        assertThat(data.propertyNames()).containsExactlyInAnyOrder("eventType", "params")
+        assertThat(data["eventType"].asString()).isEqualTo("CREATE_CALL")
+        assertThat(data["params"].isString).isTrue()
+        assertThat(mapper.readTree(data["params"].asString())).isEqualTo(mapper.readTree("""{"senderId":42,"content":{"callId":"abc"}}"""))
         assertThat(message.has("notification")).isFalse()
     }
 
@@ -90,7 +90,7 @@ class FirebasePushTest {
     fun `empty params are sent as an empty JSON object`() {
         service().sendPush(listOf("device-1"), PushMessageData(MessageType.ACCEPT_FRIENDSHIP))
 
-        assertThat(body(firebase.takeSend())["message"]["data"]["params"].asText()).isEqualTo("{}")
+        assertThat(body(firebase.takeSend())["message"]["data"]["params"].asString()).isEqualTo("{}")
     }
 
     /** Byte for byte: apps already installed parse this text. */

@@ -12,6 +12,10 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.util.UUID
 
 /**
@@ -122,6 +126,19 @@ class WireFormatIntegrationTest {
         assertThat(api.call(HttpMethod.GET, "/actuator/health").statusCode).isEqualTo(HttpStatus.UNAUTHORIZED)
 
         assertJson("""{"status":"UP"}""", api.call(HttpMethod.GET, "/actuator/health", token = anna.token))
+    }
+
+    /** Java's own client: Spring's ones add an Accept header. */
+    @Test
+    fun `answers are JSON without asking for it`() {
+        val request = HttpRequest.newBuilder(URI("http://localhost:$port/user/"))
+            .header("Authorization", "Bearer ${anna.token}")
+            .build()
+
+        val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding())
+
+        assertThat(response.statusCode()).isEqualTo(200)
+        assertThat(response.headers().allValues("Content-Type")).containsExactly("application/json")
     }
 
     // ---- requests ----------------------------------------------------------------------

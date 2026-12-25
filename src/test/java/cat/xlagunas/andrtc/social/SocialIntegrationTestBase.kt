@@ -3,12 +3,12 @@ package cat.xlagunas.andrtc.social
 import cat.xlagunas.andrtc.support.FakeGoogle
 import cat.xlagunas.andrtc.user.User
 import cat.xlagunas.andrtc.user.UserRepository
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import com.nimbusds.jwt.JWTClaimsSet
 import org.assertj.core.api.Assertions.assertThat
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -45,8 +45,8 @@ abstract class SocialIntegrationTestBase {
     protected lateinit var passwordEncoder: PasswordEncoder
 
     protected data class Response(val status: Int, val body: JsonNode) {
-        val code: String? get() = body["code"]?.asText()
-        val token: String get() = body["token"].asText()
+        val code: String? get() = body["code"]?.asString()
+        val token: String get() = body["token"].asString()
     }
 
     protected fun newSubject() = "s" + UUID.randomUUID().toString().replace("-", "").take(12)
@@ -60,7 +60,7 @@ abstract class SocialIntegrationTestBase {
         return Response(response.status, objectMapper.readTree(text.ifBlank { "{}" }))
     }
 
-    protected fun nonce(): String = call(HttpMethod.POST, "/auth/social/nonce").body["nonce"].asText()
+    protected fun nonce(): String = call(HttpMethod.POST, "/auth/social/nonce").body["nonce"].asString()
 
     /** An ID token with a nonce of ours, as the app would get it. */
     protected fun idToken(subject: String, claims: JWTClaimsSet.Builder.() -> Unit = {}) =

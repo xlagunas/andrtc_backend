@@ -1,12 +1,13 @@
 package cat.xlagunas.andrtc.push
 
 import cat.xlagunas.andrtc.token.TokenService
-import com.fasterxml.jackson.databind.ObjectMapper
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.slf4j.LoggerFactory
 import retrofit2.HttpException
+import tools.jackson.core.JacksonException
+import tools.jackson.databind.ObjectMapper
 import java.util.concurrent.CompletionException
 
 /** Fire and forget: a push that fails is logged, never reported to the caller. */
@@ -56,8 +57,10 @@ class PushNotificationServiceImpl(
         try {
             val body = failure.response()?.errorBody()?.string().orEmpty()
             objectMapper.readTree(body).path("error").path("details")
-                .firstNotNullOfOrNull { it.get("errorCode")?.asText() }
+                .firstNotNullOfOrNull { it.get("errorCode")?.asString() }
         } catch (e: java.io.IOException) {
+            null
+        } catch (e: JacksonException) {
             null
         }
 

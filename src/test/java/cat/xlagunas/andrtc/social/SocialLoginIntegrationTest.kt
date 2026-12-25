@@ -12,7 +12,7 @@ class SocialLoginIntegrationTest : SocialIntegrationTestBase() {
         val second = call(HttpMethod.POST, "/auth/social/nonce")
 
         assertThat(first.status).isEqualTo(200)
-        assertThat(first.body["nonce"].asText()).isNotBlank().isNotEqualTo(second.body["nonce"].asText())
+        assertThat(first.body["nonce"].asString()).isNotBlank().isNotEqualTo(second.body["nonce"].asString())
     }
 
     @Test
@@ -22,14 +22,14 @@ class SocialLoginIntegrationTest : SocialIntegrationTestBase() {
         val response = socialLogin(idToken(subject) { claim("picture", "$GOOGLE_PICTURE/a") })
 
         assertThat(response.status).isEqualTo(200)
-        assertThat(response.body["status"].asText()).isEqualTo("REGISTRATION_REQUIRED")
+        assertThat(response.body["status"].asString()).isEqualTo("REGISTRATION_REQUIRED")
         assertThat(response.body.has("token")).isFalse()
         val suggestion = response.body["suggestion"]
-        assertThat(suggestion["username"].asText()).isEqualTo(subject)
-        assertThat(suggestion["firstname"].asText()).isEqualTo("Anna")
-        assertThat(suggestion["lastname"].asText()).isEqualTo("Puig")
-        assertThat(suggestion["email"].asText()).isEqualTo("$subject@example.com")
-        assertThat(suggestion["profilePic"].asText()).isEqualTo("$GOOGLE_PICTURE/a")
+        assertThat(suggestion["username"].asString()).isEqualTo(subject)
+        assertThat(suggestion["firstname"].asString()).isEqualTo("Anna")
+        assertThat(suggestion["lastname"].asString()).isEqualTo("Puig")
+        assertThat(suggestion["email"].asString()).isEqualTo("$subject@example.com")
+        assertThat(suggestion["profilePic"].asString()).isEqualTo("$GOOGLE_PICTURE/a")
         assertThat(count("SELECT COUNT(*) FROM USER WHERE EMAIL = ?", "$subject@example.com")).isZero()
     }
 
@@ -52,17 +52,17 @@ class SocialLoginIntegrationTest : SocialIntegrationTestBase() {
         val response = socialLogin(idToken(subject))
 
         assertThat(response.status).isEqualTo(200)
-        assertThat(response.body["status"].asText()).isEqualTo("AUTHENTICATED")
+        assertThat(response.body["status"].asString()).isEqualTo("AUTHENTICATED")
         val me = me(response.token)
         assertThat(me.status).isEqualTo(200)
-        assertThat(me.body["username"].asText()).isEqualTo(subject)
+        assertThat(me.body["username"].asString()).isEqualTo(subject)
     }
 
     @Test
     fun `the token can be sent again until it succeeds`() {
         val newToken = idToken(newSubject())
         repeat(2) {
-            assertThat(socialLogin(newToken).body["status"].asText()).isEqualTo("REGISTRATION_REQUIRED")
+            assertThat(socialLogin(newToken).body["status"].asString()).isEqualTo("REGISTRATION_REQUIRED")
         }
 
         val subject = newSubject()

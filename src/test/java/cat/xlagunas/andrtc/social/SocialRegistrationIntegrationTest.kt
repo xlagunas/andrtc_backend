@@ -14,14 +14,14 @@ class SocialRegistrationIntegrationTest : SocialIntegrationTestBase() {
         val response = register(token, "typed-$subject", "Nom", "Cognom")
 
         assertThat(response.status).isEqualTo(200)
-        assertThat(response.body["status"].asText()).isEqualTo("AUTHENTICATED")
+        assertThat(response.body["status"].asString()).isEqualTo("AUTHENTICATED")
         val me = me(response.token)
         assertThat(me.status).isEqualTo(200)
-        assertThat(me.body["username"].asText()).isEqualTo("typed-$subject")
-        assertThat(me.body["firstname"].asText()).isEqualTo("Nom")
-        assertThat(me.body["lastname"].asText()).isEqualTo("Cognom")
-        assertThat(me.body["email"].asText()).isEqualTo("$subject@example.com")
-        assertThat(me.body["profilePic"].asText()).isEqualTo(PICTURE)
+        assertThat(me.body["username"].asString()).isEqualTo("typed-$subject")
+        assertThat(me.body["firstname"].asString()).isEqualTo("Nom")
+        assertThat(me.body["lastname"].asString()).isEqualTo("Cognom")
+        assertThat(me.body["email"].asString()).isEqualTo("$subject@example.com")
+        assertThat(me.body["profilePic"].asString()).isEqualTo(PICTURE)
     }
 
     @Test
@@ -31,7 +31,7 @@ class SocialRegistrationIntegrationTest : SocialIntegrationTestBase() {
 
         val response = call(HttpMethod.POST, "/auth/social/register", body)
 
-        assertThat(me(response.token).body["email"].asText()).isEqualTo("$subject@example.com")
+        assertThat(me(response.token).body["email"].asString()).isEqualTo("$subject@example.com")
     }
 
     @Test
@@ -41,9 +41,9 @@ class SocialRegistrationIntegrationTest : SocialIntegrationTestBase() {
         val response = register(idToken(subject), "  typed-$subject ", " Nom ", " Cognom ")
 
         val me = me(response.token)
-        assertThat(me.body["username"].asText()).isEqualTo("typed-$subject")
-        assertThat(me.body["firstname"].asText()).isEqualTo("Nom")
-        assertThat(me.body["lastname"].asText()).isEqualTo("Cognom")
+        assertThat(me.body["username"].asString()).isEqualTo("typed-$subject")
+        assertThat(me.body["firstname"].asString()).isEqualTo("Nom")
+        assertThat(me.body["lastname"].asString()).isEqualTo("Cognom")
     }
 
     @Test
@@ -54,7 +54,7 @@ class SocialRegistrationIntegrationTest : SocialIntegrationTestBase() {
             val response = register(idToken(subject), "typed-$subject", "Nom", lastname)
 
             assertThat(response.status).isEqualTo(200)
-            assertThat(me(response.token).body["lastname"].asText()).isEmpty()
+            assertThat(me(response.token).body["lastname"].asString()).isEmpty()
         }
     }
 
@@ -66,7 +66,7 @@ class SocialRegistrationIntegrationTest : SocialIntegrationTestBase() {
         val response = register(token, "typed-$subject")
 
         assertThat(response.status).isEqualTo(200)
-        assertThat(me(response.token).body["profilePic"].asText()).isEmpty()
+        assertThat(me(response.token).body["profilePic"].asString()).isEmpty()
     }
 
     @Test
@@ -103,11 +103,11 @@ class SocialRegistrationIntegrationTest : SocialIntegrationTestBase() {
 
         assertError(refused, 409, SocialErrorCode.USERNAME_TAKEN)
         val suggestion = refused.body["suggestion"]
-        assertThat(suggestion["email"].asText()).isEqualTo("$subject@example.com")
+        assertThat(suggestion["email"].asString()).isEqualTo("$subject@example.com")
         // The proposal is derived from what was typed, without the characters that proposals leave out.
-        assertThat(suggestion["username"].asText()).matches("typed$subject(\\d{3})?")
+        assertThat(suggestion["username"].asString()).matches("typed$subject(\\d{3})?")
 
-        val accepted = register(token, suggestion["username"].asText())
+        val accepted = register(token, suggestion["username"].asString())
         assertThat(accepted.status).isEqualTo(200)
     }
 
@@ -141,7 +141,7 @@ class SocialRegistrationIntegrationTest : SocialIntegrationTestBase() {
         val response = register(idToken(subject), "second-$subject")
 
         assertThat(response.status).isEqualTo(200)
-        assertThat(me(response.token).body["username"].asText()).isEqualTo("first-$subject")
+        assertThat(me(response.token).body["username"].asString()).isEqualTo("first-$subject")
         assertThat(usersWithEmail(subject)).isEqualTo(1)
     }
 
@@ -166,7 +166,7 @@ class SocialRegistrationIntegrationTest : SocialIntegrationTestBase() {
         listOf("typed-$subject", "First$subject", "Last$subject").forEach { term ->
             val found = call(HttpMethod.GET, "/contact/search/$term", session = session)
 
-            assertThat(found.body.map { it["username"].asText() }).describedAs(term).containsExactly("typed-$subject")
+            assertThat(found.body.values().map { it["username"].asString() }).describedAs(term).containsExactly("typed-$subject")
         }
     }
 
