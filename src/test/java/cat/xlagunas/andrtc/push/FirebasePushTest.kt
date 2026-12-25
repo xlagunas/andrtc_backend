@@ -91,6 +91,25 @@ class FirebasePushTest {
         assertThat(body(firebase.takeSend())["message"]["data"]["params"].asText()).isEqualTo("{}")
     }
 
+    // Normal priority waits while the phone is dozing, so the call would ring late or not at all.
+    @Test
+    fun `an incoming call is sent with high priority`() {
+        service().sendPush(listOf("device-1"), PushMessageData(MessageType.CREATE_CALL))
+
+        assertThat(body(firebase.takeSend())["message"]["android"]).isEqualTo(mapper.readTree("""{"priority":"HIGH"}"""))
+    }
+
+    @Test
+    fun `other events keep the default priority`() {
+        val others = MessageType.entries - MessageType.CREATE_CALL
+
+        others.forEach { type ->
+            service().sendPush(listOf("device-1"), PushMessageData(type))
+
+            assertThat(body(firebase.takeSend())["message"].has("android")).describedAs("$type").isFalse()
+        }
+    }
+
     @Test
     fun `nothing is sent when there are no device tokens`() {
         service().sendPush(emptyList(), PushMessageData(MessageType.CREATE_CALL))

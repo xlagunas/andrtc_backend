@@ -1,5 +1,6 @@
 package cat.xlagunas.andrtc.push
 
+import cat.xlagunas.andrtc.common.MessageType
 import cat.xlagunas.andrtc.token.TokenService
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.slf4j.LoggerFactory
@@ -22,8 +23,11 @@ class PushNotificationServiceImpl(
             "eventType" to message.eventType.name,
             "params" to objectMapper.writeValueAsString(message.params)
         )
+        // Without it Android holds the push of a dozing phone. Only for calls: Android lowers the
+        // priority of apps that use it for messages that show nothing.
+        val android = if (message.eventType == MessageType.CREATE_CALL) PushMessage.AndroidConfig("HIGH") else null
         pushTokenList.forEach { token ->
-            pushNotificationRepository.sendPush(projectId, PushMessage(PushMessage.Message(token, data)))
+            pushNotificationRepository.sendPush(projectId, PushMessage(PushMessage.Message(token, data, android)))
                 .whenComplete { _, failure -> if (failure != null) onFailure(token, failure) }
         }
     }
