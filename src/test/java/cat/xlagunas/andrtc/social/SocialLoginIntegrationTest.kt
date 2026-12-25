@@ -34,6 +34,17 @@ class SocialLoginIntegrationTest : SocialIntegrationTestBase() {
     }
 
     @Test
+    fun `a suggestion is written with its nulls`() {
+        val response = socialLogin(idToken(newSubject()) { claim("family_name", null) })
+
+        val suggestion = response.body["suggestion"]
+        listOf("lastname", "profilePic").forEach { field ->
+            assertThat(suggestion.has(field)).describedAs(field).isTrue()
+            assertThat(suggestion[field].isNull).describedAs(field).isTrue()
+        }
+    }
+
+    @Test
     fun `a known user gets a session`() {
         val subject = newSubject()
         googleUser(subject)

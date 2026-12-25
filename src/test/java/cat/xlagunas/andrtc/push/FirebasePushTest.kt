@@ -1,5 +1,6 @@
 package cat.xlagunas.andrtc.push
 
+import cat.xlagunas.andrtc.call.CallDto
 import cat.xlagunas.andrtc.common.MessageType
 import cat.xlagunas.andrtc.push.FakeFirebase.Companion.fcmError
 import cat.xlagunas.andrtc.push.FakeFirebase.Companion.response
@@ -23,6 +24,7 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Date
 
 /** The real wiring from [PushConfiguration] against a local [FakeFirebase]. */
 @ExtendWith(OutputCaptureExtension::class)
@@ -91,6 +93,21 @@ class FirebasePushTest {
         assertThat(body(firebase.takeSend())["message"]["data"]["params"].asText()).isEqualTo("{}")
     }
 
+    /** Byte for byte: apps already installed parse this text. */
+    @Test
+    fun `the date of a call travels in milliseconds`() {
+        val params = mapOf("content" to CallDto("room-1", Date(1765584000000)), "senderId" to 42L)
+
+        service().sendPush(listOf("device-1"), PushMessageData(MessageType.CREATE_CALL, params))
+
+        val request = firebase.takeSend()
+        assertThat(request.headers["Content-Type"]).isEqualTo("application/json; charset=UTF-8")
+        assertThat(request.body!!.utf8()).isEqualTo(
+            """{"message":{"token":"device-1","data":{"eventType":"CREATE_CALL",""" +
+                """"params":"{\"content\":{\"callId\":\"room-1\",\"date\":1765584000000},\"senderId\":42}"}}}"""
+        )
+    }
+
     @Test
     fun `nothing is sent when there are no device tokens`() {
         service().sendPush(emptyList(), PushMessageData(MessageType.CREATE_CALL))
@@ -137,6 +154,17 @@ class FirebasePushTest {
         firebase.takeSend()
         awaitOutput(output, "SENDER_ID_MISMATCH")
         assertThat(output.all).doesNotContain("secret-device-token", FakeFirebase.ACCESS_TOKEN)
+    }
+
+    @Test
+    fun `failures without a JSON body are logged too`(output: CapturedOutput) {
+        val errors = mapOf("html" to response(404, "<html>nope</html>"), "empty" to response(500))
+        firebase.sendResponse = { errors.getValue(it) }
+
+        service().sendPush(errors.keys.toList(), PushMessageData(MessageType.CREATE_CALL))
+
+        awaitOutput(output, "Push not delivered: HTTP 404")
+        awaitOutput(output, "Push not delivered: HTTP 500")
     }
 
     @Test
