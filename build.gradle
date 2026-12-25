@@ -13,15 +13,11 @@ apply plugin: 'org.jetbrains.kotlin.plugin.spring'
 apply plugin: 'org.springframework.boot'
 apply plugin: 'io.spring.dependency-management'
 
-String getLeastVersionNumber() {
-    return System.getenv('TRAVIS_BUILD_NUMBER') ?: 'local'
-}
-
 bootJar {
     archiveFileName = 'andRTC.jar'
 }
 
-version = '0.4.0.' + getLeastVersionNumber()
+version = '0.4.0'
 
 java {
     toolchain {
@@ -49,10 +45,6 @@ test {
     }
 }
 
-ext {
-    retrofitVersion = '3.0.0'
-}
-
 // Testcontainers older than 1.21.4 cannot talk to Docker Engine 29+
 ext['testcontainers.version'] = '1.21.4'
 
@@ -65,8 +57,8 @@ dependencies {
     implementation 'io.jsonwebtoken:jjwt:0.9.1'
     implementation 'javax.xml.bind:jaxb-api:2.3.1'
     implementation 'com.google.guava:guava:33.8.0-jre'
-    implementation 'com.squareup.retrofit2:retrofit:' + retrofitVersion
-    implementation 'com.squareup.retrofit2:converter-jackson:' + retrofitVersion
+    implementation 'com.squareup.retrofit2:retrofit:3.0.0'
+    implementation 'com.squareup.retrofit2:converter-jackson:3.0.0'
     implementation 'com.fasterxml.jackson.module:jackson-module-kotlin'
 
     implementation 'com.google.auth:google-auth-library-oauth2-http:1.61.0'
