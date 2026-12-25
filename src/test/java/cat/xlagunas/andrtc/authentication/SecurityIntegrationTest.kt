@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.util.Base64
 import java.util.UUID
 
 /**
@@ -72,7 +73,7 @@ class SecurityIntegrationTest {
     fun `token signed with a different secret returns 401`() {
         val username = registerUser().username
         val otherUtil = JwtTokenUtil().apply {
-            ReflectionTestUtils.setField(this, "secret", "another-secret")
+            ReflectionTestUtils.setField(this, "secret", Base64.getEncoder().encodeToString(ByteArray(64)))
             ReflectionTestUtils.setField(this, "expiration", 3600L)
         }
         val forged = otherUtil.generateToken(UserDto(username = username))

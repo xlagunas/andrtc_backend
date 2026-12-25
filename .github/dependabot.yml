@@ -1,0 +1,42 @@
+version: 2
+updates:
+  # Every dependency and plugin of build.gradle, and the Gradle wrapper.
+  - package-ecosystem: "gradle"
+    directory: "/"
+    target-branch: "development"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # Major versions of Spring Boot are done by hand, with their migration guide.
+      - dependency-name: "org.springframework.boot"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "development"
+    schedule:
+      interval: "monthly"
+  # Dockerfile
+  - package-ecosystem: "docker"
+    directory: "/"
+    target-branch: "development"
+    schedule:
+      interval: "monthly"
+    ignore:
+      # Java goes together with the toolchain of build.gradle and the JDK of the workflows.
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major"]
+  # docker-compose.yml
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    target-branch: "development"
+    schedule:
+      interval: "monthly"
+    ignore:
+      # A new major migrates the production data, and goes together with MariaDbContainerInitializer.
+      - dependency-name: "mariadb"
+        update-types: ["version-update:semver-major"]
