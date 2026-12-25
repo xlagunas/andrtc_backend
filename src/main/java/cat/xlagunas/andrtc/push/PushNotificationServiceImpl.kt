@@ -2,6 +2,9 @@ package cat.xlagunas.andrtc.push
 
 import cat.xlagunas.andrtc.token.TokenService
 import com.fasterxml.jackson.databind.ObjectMapper
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.slf4j.LoggerFactory
 import retrofit2.HttpException
 import java.util.concurrent.CompletionException
@@ -23,10 +26,13 @@ class PushNotificationServiceImpl(
             "params" to objectMapper.writeValueAsString(message.params)
         )
         pushTokenList.forEach { token ->
-            pushNotificationRepository.sendPush(projectId, PushMessage(PushMessage.Message(token, data)))
+            pushNotificationRepository.sendPush(projectId, requestBody(token, data))
                 .whenComplete { _, failure -> if (failure != null) onFailure(token, failure) }
         }
     }
+
+    private fun requestBody(token: String, data: Map<String, String>): RequestBody =
+        objectMapper.writeValueAsBytes(PushMessage(PushMessage.Message(token, data))).toRequestBody(JSON)
 
     // Device tokens are credentials of a sort: nothing here may log them.
     private fun onFailure(token: String, failure: Throwable) {
@@ -57,5 +63,6 @@ class PushNotificationServiceImpl(
 
     private companion object {
         const val UNREGISTERED = "UNREGISTERED"
+        val JSON = "application/json; charset=UTF-8".toMediaType()
     }
 }
