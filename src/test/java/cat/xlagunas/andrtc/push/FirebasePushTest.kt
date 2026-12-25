@@ -104,8 +104,27 @@ class FirebasePushTest {
         assertThat(request.headers["Content-Type"]).isEqualTo("application/json; charset=UTF-8")
         assertThat(request.body!!.utf8()).isEqualTo(
             """{"message":{"token":"device-1","data":{"eventType":"CREATE_CALL",""" +
-                """"params":"{\"content\":{\"callId\":\"room-1\",\"date\":1765584000000},\"senderId\":42}"}}}"""
+                """"params":"{\"content\":{\"callId\":\"room-1\",\"date\":1765584000000},\"senderId\":42}"},"android":{"priority":"HIGH"}}}"""
         )
+    }
+
+    // Normal priority waits while the phone is dozing, so the call would ring late or not at all.
+    @Test
+    fun `an incoming call is sent with high priority`() {
+        service().sendPush(listOf("device-1"), PushMessageData(MessageType.CREATE_CALL))
+
+        assertThat(body(firebase.takeSend())["message"]["android"]).isEqualTo(mapper.readTree("""{"priority":"HIGH"}"""))
+    }
+
+    @Test
+    fun `other events keep the default priority`() {
+        val others = MessageType.entries - MessageType.CREATE_CALL
+
+        others.forEach { type ->
+            service().sendPush(listOf("device-1"), PushMessageData(type))
+
+            assertThat(body(firebase.takeSend())["message"].has("android")).describedAs("$type").isFalse()
+        }
     }
 
     @Test

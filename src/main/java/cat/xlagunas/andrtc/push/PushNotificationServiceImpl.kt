@@ -1,5 +1,6 @@
 package cat.xlagunas.andrtc.push
 
+import cat.xlagunas.andrtc.common.MessageType
 import cat.xlagunas.andrtc.token.TokenService
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
@@ -26,14 +27,17 @@ class PushNotificationServiceImpl(
             "eventType" to message.eventType.name,
             "params" to objectMapper.writeValueAsString(message.params)
         )
+        // Without it Android holds the push of a dozing phone. Only for calls: Android lowers the
+        // priority of apps that use it for messages that show nothing.
+        val android = if (message.eventType == MessageType.CREATE_CALL) PushMessage.AndroidConfig("HIGH") else null
         pushTokenList.forEach { token ->
-            pushNotificationRepository.sendPush(projectId, requestBody(token, data))
+            pushNotificationRepository.sendPush(projectId, requestBody(token, data, android))
                 .whenComplete { _, failure -> if (failure != null) onFailure(token, failure) }
         }
     }
 
-    private fun requestBody(token: String, data: Map<String, String>): RequestBody =
-        objectMapper.writeValueAsBytes(PushMessage(PushMessage.Message(token, data))).toRequestBody(JSON)
+    private fun requestBody(token: String, data: Map<String, String>, android: PushMessage.AndroidConfig?): RequestBody =
+        objectMapper.writeValueAsBytes(PushMessage(PushMessage.Message(token, data, android))).toRequestBody(JSON)
 
     // Device tokens are credentials of a sort: nothing here may log them.
     private fun onFailure(token: String, failure: Throwable) {
