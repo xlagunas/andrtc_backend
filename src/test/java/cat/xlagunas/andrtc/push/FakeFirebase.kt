@@ -1,6 +1,6 @@
 package cat.xlagunas.andrtc.push
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -31,7 +31,7 @@ class FakeFirebase : AutoCloseable {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 if (request.url.encodedPath == "/oauth/token") return tokenResponse
                 sends.add(request)
-                return sendResponse(ObjectMapper().readTree(request.body!!.utf8())["message"]["token"].asText())
+                return sendResponse(ObjectMapper().readTree(request.body!!.utf8())["message"]["token"].asString())
             }
         }
         server.start()

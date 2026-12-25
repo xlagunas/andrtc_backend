@@ -2,11 +2,11 @@ package cat.xlagunas.andrtc.user
 
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonSetter
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize
-import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder
 import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.userdetails.UserDetails
+import tools.jackson.databind.annotation.JsonDeserialize
+import tools.jackson.databind.annotation.JsonPOJOBuilder
 import java.time.Instant
 
 @JsonDeserialize(builder = UserDto.Builder::class)
@@ -28,7 +28,7 @@ data class UserDto(
     @JsonIgnore
     override fun getPassword(): String? = password
 
-    override fun getUsername(): String? = username
+    override fun getUsername(): String = username.orEmpty()
 
     @JsonIgnore
     override fun isAccountNonExpired(): Boolean = true

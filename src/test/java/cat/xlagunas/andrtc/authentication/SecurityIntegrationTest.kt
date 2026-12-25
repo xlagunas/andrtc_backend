@@ -2,11 +2,11 @@ package cat.xlagunas.andrtc.authentication
 
 import cat.xlagunas.andrtc.push.PushNotificationService
 import cat.xlagunas.andrtc.user.UserDto
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.MediaType
 import org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -154,7 +154,7 @@ class SecurityIntegrationTest {
         val body = mockMvc.perform(get("/refresh").header(tokenHeader, token))
             .andExpect(status().isOk)
             .andReturn().response.contentAsString
-        val refreshed = objectMapper.readTree(body)["token"].asText()
+        val refreshed = objectMapper.readTree(body)["token"].asString()
 
         mockMvc.perform(get("/user/").header(tokenHeader, "Bearer $refreshed"))
             .andExpect(status().isOk)
@@ -171,7 +171,7 @@ class SecurityIntegrationTest {
                 .content(loginBody(credentials.username, credentials.password))
         ).andExpect(status().isOk)
             .andReturn().response.contentAsString
-        val token = objectMapper.readTree(loginBody)["token"].asText()
+        val token = objectMapper.readTree(loginBody)["token"].asString()
 
         mockMvc.perform(get("/refresh/").header(tokenHeader, token))
             .andExpect(status().isOk)
@@ -221,6 +221,6 @@ class SecurityIntegrationTest {
             post("/auth").contentType(MediaType.APPLICATION_JSON).content(loginBody(c.username, c.password))
         ).andExpect(status().isOk)
             .andReturn().response.contentAsString
-        return objectMapper.readTree(body)["token"].asText()
+        return objectMapper.readTree(body)["token"].asString()
     }
 }

@@ -1,20 +1,18 @@
 package cat.xlagunas.andrtc
 
 import cat.xlagunas.andrtc.authentication.JwtTokenUtil
+import cat.xlagunas.andrtc.support.ApiClient
 import cat.xlagunas.andrtc.user.User
 import cat.xlagunas.andrtc.user.UserDto
 import cat.xlagunas.andrtc.user.UserRepository
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.web.client.TestRestTemplate
-import org.springframework.http.HttpEntity
-import org.springframework.http.HttpHeaders
+import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
-import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import java.util.UUID
 
@@ -25,8 +23,10 @@ import java.util.UUID
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ErrorStatusIntegrationTest {
 
-    @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    @LocalServerPort
+    private var port: Int = 0
+
+    private val api by lazy { ApiClient(port) }
 
     @Autowired
     private lateinit var objectMapper: ObjectMapper
@@ -143,7 +143,7 @@ class ErrorStatusIntegrationTest {
     }
 
     private fun assertExposesNoInternals(response: ResponseEntity<String>) {
-        val fields = objectMapper.readTree(response.body).fieldNames().asSequence().toSet()
+        val fields = objectMapper.readTree(response.body).propertyNames()
         assertThat(fields).containsExactlyInAnyOrder("timestamp", "status", "error", "path")
     }
 
@@ -154,7 +154,7 @@ class ErrorStatusIntegrationTest {
     }
 
     private fun login(username: String): String =
-        objectMapper.readTree(call(HttpMethod.POST, "/auth", user(username)).body)["token"].asText()
+        objectMapper.readTree(call(HttpMethod.POST, "/auth", user(username)).body)["token"].asString()
 
     private fun user(username: String, password: String = "s3cret-pass", email: String = "$username@example.com") =
         objectMapper.writeValueAsString(
@@ -165,13 +165,5 @@ class ErrorStatusIntegrationTest {
         )
 
     private fun call(method: HttpMethod, path: String, body: String? = null, token: String? = null) =
-        restTemplate.exchange(
-            path,
-            method,
-            HttpEntity(body, HttpHeaders().apply {
-                contentType = MediaType.APPLICATION_JSON
-                token?.let { set(HttpHeaders.AUTHORIZATION, "Bearer $it") }
-            }),
-            String::class.java
-        )
+        api.call(method, path, body, token)
 }

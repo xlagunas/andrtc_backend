@@ -1,11 +1,12 @@
 package cat.xlagunas.andrtc.push
 
+import cat.xlagunas.andrtc.call.CallDto
 import cat.xlagunas.andrtc.common.MessageType
 import cat.xlagunas.andrtc.push.FakeFirebase.Companion.fcmError
 import cat.xlagunas.andrtc.push.FakeFirebase.Companion.response
 import cat.xlagunas.andrtc.token.TokenService
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatCode
 import org.junit.jupiter.api.AfterEach
@@ -23,6 +24,7 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Date
 
 /** The real wiring from [PushConfiguration] against a local [FakeFirebase]. */
 @ExtendWith(OutputCaptureExtension::class)
@@ -65,7 +67,7 @@ class FirebasePushTest {
     fun `sends one request per device token`() {
         service().sendPush(listOf("device-1", "device-2"), PushMessageData(MessageType.CREATE_CALL))
 
-        val tokens = List(2) { body(firebase.takeSend())["message"]["token"].asText() }
+        val tokens = List(2) { body(firebase.takeSend())["message"]["token"].asString() }
         assertThat(tokens).containsExactlyInAnyOrder("device-1", "device-2")
     }
 
@@ -77,10 +79,10 @@ class FirebasePushTest {
 
         val message = body(firebase.takeSend())["message"]
         val data = message["data"]
-        assertThat(data.fieldNames().asSequence().toList()).containsExactlyInAnyOrder("eventType", "params")
-        assertThat(data["eventType"].asText()).isEqualTo("CREATE_CALL")
-        assertThat(data["params"].isTextual).isTrue()
-        assertThat(mapper.readTree(data["params"].asText())).isEqualTo(mapper.readTree("""{"senderId":42,"content":{"callId":"abc"}}"""))
+        assertThat(data.propertyNames()).containsExactlyInAnyOrder("eventType", "params")
+        assertThat(data["eventType"].asString()).isEqualTo("CREATE_CALL")
+        assertThat(data["params"].isString).isTrue()
+        assertThat(mapper.readTree(data["params"].asString())).isEqualTo(mapper.readTree("""{"senderId":42,"content":{"callId":"abc"}}"""))
         assertThat(message.has("notification")).isFalse()
     }
 
@@ -88,7 +90,22 @@ class FirebasePushTest {
     fun `empty params are sent as an empty JSON object`() {
         service().sendPush(listOf("device-1"), PushMessageData(MessageType.ACCEPT_FRIENDSHIP))
 
-        assertThat(body(firebase.takeSend())["message"]["data"]["params"].asText()).isEqualTo("{}")
+        assertThat(body(firebase.takeSend())["message"]["data"]["params"].asString()).isEqualTo("{}")
+    }
+
+    /** Byte for byte: apps already installed parse this text. */
+    @Test
+    fun `the date of a call travels in milliseconds`() {
+        val params = mapOf("content" to CallDto("room-1", Date(1765584000000)), "senderId" to 42L)
+
+        service().sendPush(listOf("device-1"), PushMessageData(MessageType.CREATE_CALL, params))
+
+        val request = firebase.takeSend()
+        assertThat(request.headers["Content-Type"]).isEqualTo("application/json; charset=UTF-8")
+        assertThat(request.body!!.utf8()).isEqualTo(
+            """{"message":{"token":"device-1","data":{"eventType":"CREATE_CALL",""" +
+                """"params":"{\"content\":{\"callId\":\"room-1\",\"date\":1765584000000},\"senderId\":42}"},"android":{"priority":"HIGH"}}}"""
+        )
     }
 
     // Normal priority waits while the phone is dozing, so the call would ring late or not at all.
@@ -156,6 +173,17 @@ class FirebasePushTest {
         firebase.takeSend()
         awaitOutput(output, "SENDER_ID_MISMATCH")
         assertThat(output.all).doesNotContain("secret-device-token", FakeFirebase.ACCESS_TOKEN)
+    }
+
+    @Test
+    fun `failures without a JSON body are logged too`(output: CapturedOutput) {
+        val errors = mapOf("html" to response(404, "<html>nope</html>"), "empty" to response(500))
+        firebase.sendResponse = { errors.getValue(it) }
+
+        service().sendPush(errors.keys.toList(), PushMessageData(MessageType.CREATE_CALL))
+
+        awaitOutput(output, "Push not delivered: HTTP 404")
+        awaitOutput(output, "Push not delivered: HTTP 500")
     }
 
     @Test
