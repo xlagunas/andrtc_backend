@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# Backs up the database of Viv, encrypted, to a restic repository outside this server. See backup/README.md
+# Its settings are in the .env of the backend.
+# Usage: viv-backup backup          what the timer runs every night
+#        viv-backup check           restores the last backup into a temporary database, and compares it with the real one
+#        viv-backup list            the backups there are
+#        viv-backup restore <id>    replaces the real database with that backup
+#        viv-backup init            makes the repository, if it is not there yet
+set -euo pipefail
+umask 077
+
+app=/opt/andrtc_backend
+database=viv
+keep_days=30
+
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+work=
+temporary=
+finish() {
+    local status=$?
+    trap - EXIT
+    [ -z "$temporary" ] || docker rm --force --volumes "$temporary" >/dev/null 2>&1 || true
+    [ -z "$work" ] || rm -rf "$work"
+    # Optional: a service that warns when a night goes by without a good backup. It only gets to know that.
+    if [ "$action" = backup ] && [ -n "${BACKUP_PING_URL:-}" ]; then
+        [ "$status" -eq 0 ] || BACKUP_PING_URL=$BACKUP_PING_URL/fail
+        curl --fail --silent --output /dev/null --max-time 20 --retry 3 "$BACKUP_PING_URL" || echo "The ping has failed." >&2
+    fi
+    exit "$status"
+}
+
+# Takes from the .env only what is for the backup. It is read, never executed.
+read_settings() {
+    local line value
+    while IFS= read -r line || [ -n "$line" ]; do
+        [[ $line =~ ^(RESTIC_REPOSITORY|RESTIC_PASSWORD|AWS_[A-Z_]+|BACKUP_PING_URL)=(.*)$ ]] || continue
+        value=${BASH_REMATCH[2]}
+        # As docker compose does, which reads the same file.
+        if [[ $value =~ ^\'(.*)\'$ || $value =~ ^\"(.*)\"$ ]]; then value=${BASH_REMATCH[1]}; fi
+        export "${line%%=*}=$value"
+    done < .env
+}
+
+in_real() { docker compose exec -T db "$@"; }
+
+# As the administrator, with the password that the container already has: it is never in the list of processes.
+# shellcheck disable=SC2016
+client='MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot --default-character-set=utf8mb4 --skip-column-names "$@"'
+# shellcheck disable=SC2016
+dump='MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-dump -uroot --single-transaction --quick --routines --triggers \
+    --events --default-character-set=utf8mb4 "$1"'
+
+ask_real() { in_real sh -c "$client" sh "$@" </dev/null; }
+ask_temporary() { docker exec "$temporary" sh -c "$client" sh "$@" </dev/null; }
+
+# save <tag>. If the dump fails, restic saves nothing.
+save() {
+    restic backup --quiet --host viv --tag "$1" --stdin-filename viv.sql --stdin-from-command -- \
+        docker compose exec -T db sh -c "$dump" sh "$database"
+}
+
+# counts <ask_real or ask_temporary>: the rows of each table.
+counts() {
+    local table
+    "$1" --execute="SELECT table_name FROM information_schema.tables
+        WHERE table_schema = '$database' AND table_type = 'BASE TABLE' ORDER BY table_name" > "$work/tables"
+    while read -r table; do
+        printf '%s %s\n' "$table" "$("$1" "$database" --execute="SELECT COUNT(*) FROM \`$table\`")"
+    done < "$work/tables"
+}
+
+# try <snapshot>: restores it into a database that is thrown away afterwards. Leaves the SQL in $work/viv.sql
+try() {
+    local image left=180
+    restic dump --quiet "$1" viv.sql > "$work/viv.sql" || fail "The backup cannot be read."
+    [[ $(tail -n 1 "$work/viv.sql") == "-- Dump completed"* ]] || fail "The backup is not whole."
+    image=$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps --quiet db)")
+    temporary=$(docker run --detach --label "viv-backup=$(hostname)" --network none --memory 512m --tmpfs /var/lib/mysql \
+        --env MARIADB_ROOT_PASSWORD=temporary "$image")
+    # Through the network of the container: while it is being set up it only listens in a socket.
+    until docker exec "$temporary" healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1; do
+        left=$((left - 1))
+        if [ "$left" -eq 0 ] || [ "$(docker inspect --format '{{.State.Running}}' "$temporary")" != true ]; then
+            docker logs --tail 5 "$temporary" >&2
+            docker inspect --format 'Exit code {{.State.ExitCode}}, out of memory: {{.State.OOMKilled}}' "$temporary" >&2
+            fail "The temporary database does not start."
+        fi
+        sleep 1
+    done
+    ask_temporary --execute="CREATE DATABASE \`$database\` CHARACTER SET utf8mb4"
+    docker exec --interactive "$temporary" sh -c "$client" sh "$database" < "$work/viv.sql" ||
+        fail "The backup cannot be restored."
+    counts ask_temporary > "$work/restored"
+    grep -q '^USER [1-9]' "$work/restored" || fail "The backup has no users."
+}
+
+action=${1:-}
+case "$action $#" in
+    "backup 1" | "check 1" | "list 1" | "init 1") ;;
+    "restore 2") [[ $2 =~ ^[0-9a-f]{8,64}$ ]] || fail "Which backup? See them with: viv-backup list" ;;
+    *) fail "Usage: viv-backup backup | check | list | restore <id> | init" ;;
+esac
+[ "$(id -u)" = 0 ] || fail "Run it with sudo."
+cd "$app"
+read_settings
+[ -n "${RESTIC_REPOSITORY:-}" ] && [ -n "${RESTIC_PASSWORD:-}" ] ||
+    fail "$app/.env has no RESTIC_REPOSITORY or no RESTIC_PASSWORD."
+export RESTIC_CACHE_DIR=${RESTIC_CACHE_DIR:-/var/cache/viv-backup}
+
+trap finish EXIT
+trap 'exit 1' HUP INT TERM
+exec 9> /run/viv-backup.lock
+flock --nonblock 9 || fail "Another one is running."
+work=$(mktemp -d)
+
+case $action in
+    backup)
+        # A database that has lost everything must not take the place of the good backups.
+        users=$(ask_real "$database" --execute='SELECT COUNT(*) FROM USER') || fail "The database does not answer."
+        [ "$users" -gt 0 ] || fail "There are no users. Nothing has been saved."
+        # Only the locks of runs that are no longer there.
+        restic unlock --quiet
+        save nightly || fail "The backup has failed."
+        restic forget --quiet --host viv --tag nightly --group-by host --keep-daily "$keep_days" --prune
+        # It is small: every Sunday all of it is read again.
+        [ "$(date +%u)" != 7 ] || restic check --quiet --read-data
+        echo "Backup done."
+        ;;
+    list)
+        restic snapshots --host viv
+        ;;
+    init)
+        status=0
+        restic cat config >/dev/null 2>"$work/error" || status=$?
+        # 10 is that there is no repository. Anything else may be one that exists and cannot be opened.
+        case $status in
+            0) echo "The repository was already there." ;;
+            10) restic init ;;
+            *)
+                cat "$work/error" >&2
+                fail "The repository cannot be opened. Nothing has been made."
+                ;;
+        esac
+        ;;
+    check)
+        last=$(restic snapshots --json --host viv --tag nightly --latest 1 | jq --raw-output '.[0] // empty | "\(.short_id) \(.time)"')
+        [ -n "$last" ] || fail "There are no backups."
+        age=$((($(date +%s) - $(date --date="${last#* }" +%s)) / 3600))
+        try "${last%% *}"
+        counts ask_real > "$work/real"
+        echo "Backup ${last%% *}, from $age hours ago. Rows of each table: in the backup, and now"
+        join -a 1 -a 2 -e missing -o 0,1.2,2.2 "$work/restored" "$work/real" | column -t
+        cmp --silent <(cut -d' ' -f1 "$work/restored") <(cut -d' ' -f1 "$work/real") || fail "They do not have the same tables."
+        [ "$age" -le 26 ] || fail "It is too old: the backup of last night is missing."
+        echo "RESTORE OK"
+        ;;
+    restore)
+        # Before touching anything, that it can be restored.
+        try "$2"
+        docker compose stop viv-backend
+        if [ -n "$(ask_real --execute="SELECT 1 FROM information_schema.tables WHERE table_schema = '$database' LIMIT 1")" ]; then
+            # With another tag, so that it is never removed.
+            save before-restore || fail "What there is now cannot be saved. Nothing has changed: docker compose start viv-backend"
+        fi
+        ask_real --execute="DROP DATABASE IF EXISTS \`$database\`; CREATE DATABASE \`$database\` CHARACTER SET utf8mb4"
+        in_real sh -c "$client" sh "$database" < "$work/viv.sql" ||
+            fail "It has been cut in the middle, and viv-backend is stopped. Restore again."
+        counts ask_real > "$work/real"
+        cmp --silent "$work/restored" "$work/real" || fail "It is not what the backup had, and viv-backend is stopped."
+        docker compose start viv-backend
+        echo "RESTORED. What there was before is in the last backup with the tag before-restore."
+        ;;
+esac

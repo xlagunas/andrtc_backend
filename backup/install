@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Installs the backup on this server, makes the first one and checks that it can be restored. It can be run again.
+# The .env of the backend needs the variables of backup/README.md before.
+# Usage: sudo ./install
+set -euo pipefail
+cd "$(dirname "$0")"
+
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+[ "$(id -u)" = 0 ] || fail "Run it with sudo."
+for tool in curl docker flock jq restic; do
+    command -v "$tool" >/dev/null || fail "$tool is missing. To install it: apt install $tool"
+done
+
+install -d -m 700 /var/cache/viv-backup
+# Before installing anything, that the repository can be used.
+./viv-backup init
+install -m 755 viv-backup /usr/local/sbin/viv-backup
+install -m 644 viv-backup.service viv-backup.timer /etc/systemd/system/
+systemctl daemon-reload
+
+echo "Making the first backup..."
+systemctl start viv-backup.service || fail "It has failed: journalctl -u viv-backup -n 30"
+viv-backup check
+systemctl enable --now viv-backup.timer
+echo "INSTALLED. The next one: $(systemctl show viv-backup.timer --property NextElapseUSecRealtime --value)"

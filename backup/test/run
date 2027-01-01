@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Backs up and restores an invented database, in containers that are removed afterwards. It needs Docker.
+# Usage: backup/test/run
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+parts=(restore broken install)
+
+# shellcheck disable=SC2329
+down() {
+    local part
+    for part in "${parts[@]}"; do
+        docker compose --project-name "viv-backup-test-$part" --file backup/test/docker-compose.yml \
+            down --volumes --timeout 1 >/dev/null 2>&1 &
+    done
+    wait
+}
+trap down EXIT
+docker build --quiet --tag viv-backup-test --file backup/test/Dockerfile . >/dev/null
+
+# Two at the same time, each with its own database: with more, 2 GB of memory are not enough.
+running=()
+status=0
+for part in "${parts[@]}"; do
+    if [ "${#running[@]}" -eq 2 ]; then
+        wait "${running[0]}" || status=1
+        running=("${running[1]}")
+    fi
+    docker run --rm --env COMPOSE_PROJECT_NAME="viv-backup-test-$part" \
+        --volume /var/run/docker.sock:/var/run/docker.sock viv-backup-test /test/scenario "$part" &
+    running+=($!)
+done
+for one in "${running[@]}"; do wait "$one" || status=1; done
+exit "$status"

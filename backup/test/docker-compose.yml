@@ -1,0 +1,16 @@
+services:
+  db:
+    image: mariadb:12
+    environment:
+      MARIADB_DATABASE: viv
+      MARIADB_USER: viv
+      MARIADB_PASSWORD: invented
+      MARIADB_ROOT_PASSWORD: invented-root
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 1s
+      retries: 60
+  viv-backend:
+    image: mariadb:12
+    entrypoint: ["sleep", "infinity"]
+    init: true
