@@ -2,6 +2,12 @@ services:
   db:
     image: mariadb:12
     restart: unless-stopped
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
       MARIADB_DATABASE: ${DB_NAME}
       MARIADB_USER: ${DB_USER}
@@ -22,6 +28,12 @@ services:
     # hi afegeix `build: .` i publica el port 8080 al host.
     image: ghcr.io/xlagunas/andrtc_backend:${APP_TAG:-latest}
     restart: unless-stopped
+    mem_limit: 768m           # el Java en pot fer servir un 70 % (Dockerfile)
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       db:
         condition: service_healthy
