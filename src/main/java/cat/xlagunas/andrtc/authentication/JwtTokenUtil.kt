@@ -11,10 +11,10 @@ import org.springframework.security.oauth2.jose.jws.MacAlgorithm
 import org.springframework.security.oauth2.jwt.JwsHeader
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtClaimNames
-import org.springframework.security.oauth2.jwt.JwtClaimValidator
 import org.springframework.security.oauth2.jwt.JwtClaimsSet
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator
+import org.springframework.security.oauth2.jwt.JwtTypeValidator
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder
 import org.springframework.stereotype.Component
@@ -43,8 +43,10 @@ class JwtTokenUtil : Serializable {
         NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS512).build().apply {
             setJwtValidator(
                 DelegatingOAuth2TokenValidator(
-                    JwtTimestampValidator(Duration.ZERO), // Spring allows 60 s by default.
-                    JwtClaimValidator<Any?>(JwtClaimNames.EXP) { it != null }
+                    // Setting validators drops Spring's own check of the typ header: it must be JWT or absent.
+                    JwtTypeValidator.jwt(),
+                    // Spring allows 60 s by default.
+                    JwtTimestampValidator(Duration.ZERO).apply { setAllowEmptyExpiryClaim(false) }
                 )
             )
         }

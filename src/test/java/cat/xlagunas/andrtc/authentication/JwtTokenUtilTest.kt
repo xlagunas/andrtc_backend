@@ -1,6 +1,7 @@
 package cat.xlagunas.andrtc.authentication
 
 import cat.xlagunas.andrtc.user.UserDto
+import com.nimbusds.jose.JOSEObjectType
 import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.JWSHeader
 import com.nimbusds.jose.crypto.MACSigner
@@ -150,6 +151,16 @@ class JwtTokenUtilTest {
     }
 
     @Test
+    fun `a token of another type is rejected`() {
+        assertRejected("at+jwt", signed(type = "at+jwt"))
+    }
+
+    @Test
+    fun `a token that says it is a JWT is accepted`() {
+        assertTrue(jwtTokenUtil.validateToken(signed(type = "JWT"), user))
+    }
+
+    @Test
     fun `an invalid token does not match a user without username`() {
         assertFalse(jwtTokenUtil.validateToken("garbage", UserDto()))
     }
@@ -210,8 +221,12 @@ class JwtTokenUtilTest {
     private fun signed(
         algorithm: JWSAlgorithm = JWSAlgorithm.HS512,
         key: ByteArray = Base64.getDecoder().decode(SECRET),
+        type: String? = null,
         change: JWTClaimsSet.Builder.() -> Unit = {}
-    ): String = SignedJWT(JWSHeader(algorithm), claims(change)).apply { sign(MACSigner(key)) }.serialize()
+    ): String {
+        val header = JWSHeader.Builder(algorithm).type(type?.let { JOSEObjectType(it) }).build()
+        return SignedJWT(header, claims(change)).apply { sign(MACSigner(key)) }.serialize()
+    }
 
     private fun assertRejected(name: String, token: String) {
         assertNull(jwtTokenUtil.getUsernameFromToken(token), name)

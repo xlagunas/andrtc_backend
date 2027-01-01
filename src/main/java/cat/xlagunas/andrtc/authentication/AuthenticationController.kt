@@ -47,7 +47,7 @@ class AuthenticationController {
         )
         SecurityContextHolder.getContext().authentication = authentication
 
-        val userDetails = userDetailsService.loadUserByUsername(authenticationRequest.username)
+        val userDetails = userDetailsService.loadUserByUsername(authentication.name)
         val token = jwtTokenUtil.generateToken(userDetails)
 
         return ResponseEntity.ok(TokenDto(token))

@@ -4,7 +4,7 @@ import cat.xlagunas.andrtc.call.CallDto
 import cat.xlagunas.andrtc.common.MessageType
 import cat.xlagunas.andrtc.push.PushMessageData
 import cat.xlagunas.andrtc.push.PushNotificationService
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.matchesPattern
 import org.hamcrest.Matchers.nullValue
@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.mockito.Mockito.mockingDetails
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.MediaType
 import org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -330,7 +330,7 @@ class ControllersIntegrationTest {
                 put("/call/").header(tokenHeader, caller.token).contentType(MediaType.APPLICATION_JSON)
                     .content("""{"participants":[{"id":${callee.id}}]}""")
             ).andReturn().response.contentAsString
-        )["callId"].asText()
+        )["callId"].asString()
 
         mockMvc.perform(get("/call/$callId/attendees").header(tokenHeader, callee.token))
             .andExpect(status().isOk)
@@ -375,7 +375,7 @@ class ControllersIntegrationTest {
                 put("/call/").header(tokenHeader, caller.token).contentType(MediaType.APPLICATION_JSON)
                     .content("""{"participants":[{"id":${callee.id}}]}""")
             ).andExpect(status().isOk).andReturn().response.contentAsString
-        )["callId"].asText()
+        )["callId"].asString()
 
         val messageData = mockingDetails(pushNotificationService).invocations
             .single { it.method.name == "sendPush" }
@@ -420,7 +420,7 @@ class ControllersIntegrationTest {
                 put("/call/").header(tokenHeader, caller.token).contentType(MediaType.APPLICATION_JSON)
                     .content("""{"participants":[{"id":${callee.id}}]}""")
             ).andReturn().response.contentAsString
-        )["callId"].asText()
+        )["callId"].asString()
 
         mockMvc.perform(post("/call/$callId/join").header(tokenHeader, callee.token))
             .andExpect(status().isOk)
@@ -482,7 +482,7 @@ class ControllersIntegrationTest {
                 put("/call/").header(tokenHeader, caller.token).contentType(MediaType.APPLICATION_JSON)
                     .content("""{"participants":[$participants]}""")
             ).andExpect(status().isOk).andReturn().response.contentAsString
-        )["callId"].asText()
+        )["callId"].asString()
     }
 
     private fun createUserWithPicture(): TestUser = createUser().also { user ->
@@ -506,7 +506,7 @@ class ControllersIntegrationTest {
 
         val token = "Bearer " + objectMapper.readTree(
             login(username, password).andExpect(status().isOk).andReturn().response.contentAsString
-        )["token"].asText()
+        )["token"].asString()
 
         val id = objectMapper.readTree(
             mockMvc.perform(get("/user/").header(tokenHeader, token)).andReturn().response.contentAsString

@@ -8,6 +8,7 @@ import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtClaimValidator
 import org.springframework.security.oauth2.jwt.JwtException
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator
+import org.springframework.security.oauth2.jwt.JwtTypeValidator
 import org.springframework.security.oauth2.jwt.JwtValidationException
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.web.client.RestTemplate
@@ -28,11 +29,12 @@ class GoogleIdTokenVerifier(clientIds: List<String>, jwkSetUri: String) : IdToke
         .apply {
             setJwtValidator(
                 DelegatingOAuth2TokenValidator(
-                    JwtTimestampValidator(CLOCK_SKEW),
-                    JwtClaimValidator<Any?>("iss") { it?.toString() in ISSUERS },
-                    // Spring checks neither the audience nor that there is an expiry at all.
-                    JwtClaimValidator<List<String>?>("aud") { audience -> audience.orEmpty().any { it in clientIds } },
-                    JwtClaimValidator<Any?>("exp") { it != null }
+                    // Setting validators drops Spring's own check of the typ header: it must be JWT or absent.
+                    JwtTypeValidator.jwt(),
+                    // Spring does not check the audience, and by default accepts a token without an expiry.
+                    JwtTimestampValidator(CLOCK_SKEW).apply { setAllowEmptyExpiryClaim(false) },
+                    JwtClaimValidator<Any>("iss") { it.toString() in ISSUERS },
+                    JwtClaimValidator<List<String>>("aud") { audience -> audience.any { it in clientIds } }
                 )
             )
         }
@@ -63,7 +65,7 @@ class GoogleIdTokenVerifier(clientIds: List<String>, jwkSetUri: String) : IdToke
         try {
             decoder.decode(idToken)
         } catch (e: BadJwtException) {
-            val reasons = (e as? JwtValidationException)?.errors?.joinToString { it.description }.orEmpty()
+            val reasons = (e as? JwtValidationException)?.errors?.joinToString { it.description.orEmpty() }.orEmpty()
             log.info("ID token refused: {} {}", e.javaClass.simpleName, reasons)
             throw SocialException(SocialErrorCode.INVALID_TOKEN)
         } catch (e: JwtException) {
