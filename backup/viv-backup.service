@@ -1,0 +1,13 @@
+[Unit]
+Description=Backup of the database of Viv
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/viv-backup backup
+CacheDirectory=viv-backup
+PrivateTmp=yes
+NoNewPrivileges=yes
+TimeoutStartSec=1h

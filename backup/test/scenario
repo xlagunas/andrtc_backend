@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# What backup/test/run runs inside the pretended server, each part in one of its own.
+# Usage: scenario restore | broken | install
+set -euo pipefail
+part=$1
+
+wrong() {
+    echo "WRONG: $1" >&2
+    [ ! -s /tmp/printed ] || sed 's/^/    /' /tmp/printed >&2
+    exit 1
+}
+works() { "$@" > /tmp/printed 2>&1 || wrong "it fails: $*"; }
+fails() { if "$@" > /tmp/printed 2>&1; then wrong "it should fail: $*"; fi; }
+says() { grep -qF -- "$1" /tmp/printed || wrong "it does not say: $1"; }
+ok() { echo "ok: $1"; }
+
+sql() { docker compose exec -T db mariadb -uroot -pinvented-root --default-character-set=utf8mb4 -N viv "$@"; }
+everything() {
+    docker compose exec -T db mariadb-dump -uroot -pinvented-root --skip-dump-date --order-by-primary \
+        --default-character-set=utf8mb4 viv
+}
+snapshots() { restic snapshots --json ${1:+--tag "$1"} | jq length; }
+running() { [ -n "$(docker compose ps --quiet --status running "$1")" ]; }
+# What the script leaves, and not what other parts are doing.
+leftovers() { docker ps --all --quiet --filter "label=viv-backup=$(hostname)"; }
+clean() {
+    [ -z "$(leftovers)" ] || wrong "it has left containers"
+    [ -z "$(ls -d /tmp/tmp.* 2>/dev/null)" ] || wrong "it has left files"
+}
+
+cd /opt/andrtc_backend
+# The quotes and the other variables are as they can be in the real one.
+cat > .env <<'ENV'
+GOOGLE_CLIENT_IDS=one, two $(touch /tmp/executed)
+RESTIC_REPOSITORY=/repository
+RESTIC_PASSWORD='in$vented'
+BACKUP_PING_URL="https://ping.invalid/viv"
+ENV
+# shellcheck disable=SC2016
+export RESTIC_REPOSITORY=/repository RESTIC_PASSWORD='in$vented'
+# It writes down who is called, and calls nobody.
+# shellcheck disable=SC2016
+printf '#!/bin/sh\nfor last; do :; done; echo "$last" >> /tmp/pings\n' > /usr/local/bin/curl
+chmod +x /usr/local/bin/curl
+pinged() { [ "$(tail -n 1 /tmp/pings)" = "$1" ] || wrong "the ping was not: $1"; }
+
+docker compose up --detach --wait --quiet-pull >/dev/null 2>&1 || wrong "the database does not start"
+sql < /test/schema-mysql.sql
+sql <<'SQL'
+INSERT INTO USER (EMAIL, USERNAME, FIRST_NAME, PASSWORD, LAST_PASSWORD_UPDATE) VALUES
+    ('a@example.com', 'anna', 'Anna 📞 L·l', 'x', NOW()), ('b@example.com', 'bernat', 'It''s; "B"', 'x', NOW());
+INSERT INTO ROSTER (OWNER, CONTACT, STATUS) VALUES (1, 2, 'ACCEPTED');
+INSERT INTO TOKEN (OWNER, TOKEN, PLATFORM) VALUES (1, 'invented', 'ANDROID');
+INSERT INTO CONFERENCE (ID, DATE) VALUES ('room', NOW());
+INSERT INTO CONFERENCE_ATTENDEE (CONFERENCE, PARTICIPANT, STARTER, STATUS) VALUES ('room', 1, TRUE, 'JOINED');
+SQL
+
+fails viv-backup backup
+pinged https://ping.invalid/viv/fail
+works viv-backup init
+works viv-backup init
+says "The repository was already there."
+fails viv-backup check
+says "There are no backups."
+works viv-backup backup
+pinged https://ping.invalid/viv
+[ "$(snapshots nightly)" = 1 ] || wrong "there is not one backup"
+works viv-backup check
+says "RESTORE OK"
+[ ! -e /tmp/executed ] || wrong "it executes the .env"
+good=$(restic snapshots --json | jq --raw-output '.[0].short_id')
+original=$(everything)
+works viv-backup list
+says "$good"
+
+if [ "$part" = restore ]; then
+ok "it backs up, and what it has saved can be restored"
+sql --execute="DELETE FROM TOKEN; UPDATE USER SET FIRST_NAME = 'changed'; CREATE TABLE EXTRA (ID INT)"
+works viv-backup restore "$good"
+[ "$(everything)" = "$original" ] || wrong "what has been restored is not what there was"
+running viv-backend || wrong "viv-backend has not been started again"
+docker compose exec -T db mariadb -uviv -pinvented viv --execute="SELECT 1 FROM USER" >/dev/null ||
+    wrong "the application cannot use what has been restored"
+[ "$(snapshots before-restore)" = 1 ] || wrong "what there was has not been saved"
+restic dump --tag before-restore latest viv.sql > /tmp/dump
+grep -q "'changed'" /tmp/dump || wrong "what there was is not in its backup"
+rm /tmp/dump
+ok "it restores exactly what there was, and keeps what it replaces"
+
+# A docker that cuts the dump in the middle.
+mkdir /tmp/cut
+cat > /tmp/cut/docker <<'CUT'
+#!/bin/sh
+case "$*" in *mariadb-dump*) echo "-- half a dump"; exit 3 ;; esac
+exec /usr/local/bin/docker "$@"
+CUT
+chmod +x /tmp/cut/docker
+fails env PATH="/tmp/cut:$PATH" viv-backup backup
+pinged https://ping.invalid/viv/fail
+[ "$(snapshots nightly)" = 1 ] || wrong "it has saved a dump that was cut"
+fails env PATH="/tmp/cut:$PATH" viv-backup restore "$good"
+says "Nothing has changed"
+[ "$(everything)" = "$original" ] || wrong "it has changed the database without a backup of it"
+docker compose start viv-backend >/dev/null 2>&1
+ok "a dump that is cut is not a backup"
+fi
+
+if [ "$part" = broken ]; then
+everything > /tmp/dump
+head -n 40 /tmp/dump | restic backup --quiet --host viv --tag nightly --stdin --stdin-filename viv.sql
+rm /tmp/dump
+half=$(restic snapshots --json --latest 1 --tag nightly | jq --raw-output '.[-1].short_id')
+fails viv-backup check
+says "The backup is not whole."
+fails viv-backup restore "$half"
+says "The backup is not whole."
+[ "$(everything)" = "$original" ] || wrong "a broken backup has changed the database"
+running viv-backend || wrong "a broken backup has stopped viv-backend"
+restic forget --quiet "$half"
+ok "a broken backup touches nothing"
+
+sql --execute="SET FOREIGN_KEY_CHECKS = 0; DELETE FROM USER"
+fails viv-backup backup
+says "There are no users."
+works viv-backup restore "$good"
+[ "$(everything)" = "$original" ] || wrong "the users have not come back"
+ok "an empty database does not become a backup"
+
+cp .env /tmp/right.env
+sed -i 's/^RESTIC_PASSWORD=.*/RESTIC_PASSWORD=another/' .env
+fails viv-backup backup
+fails viv-backup init
+cp /tmp/right.env .env
+fails viv-backup restore "latest; id"
+fails viv-backup nothing
+(exec 9> /run/viv-backup.lock && flock 9 && fails viv-backup check && says "Another one is running.")
+ok "it refuses what is wrong"
+
+docker compose kill db >/dev/null 2>&1
+fails viv-backup backup
+says "The database does not answer."
+pinged https://ping.invalid/viv/fail
+clean
+restic check --quiet --read-data
+ok "it says when the database is down, and leaves nothing behind"
+fi
+
+if [ "$part" = install ]; then
+# With the repository of another project, which has its own backups there, as the README says.
+unset RESTIC_REPOSITORY RESTIC_PASSWORD
+# shellcheck disable=SC2016
+printf '%s\n' '#!/bin/sh' 'echo "$*" >> /tmp/systemctl' \
+    'case "$*" in "start viv-backup.service") exec viv-backup backup ;; esac' > /usr/local/bin/systemctl
+chmod +x /usr/local/bin/systemctl
+mkdir -p /etc/systemd/system /opt/OTHER
+printf '%s\n' 'DB_PASSWORD=not-this' RESTIC_REPOSITORY=/shared 'RESTIC_PASSWORD=sh4red#pass' AWS_ACCESS_KEY_ID=key \
+    AWS_SECRET_ACCESS_KEY=s/cr+t= > /opt/OTHER/.env
+other() { env RESTIC_PASSWORD='sh4red#pass' restic --repo /shared "$@"; }
+viv() { env RESTIC_PASSWORD='sh4red#pass' restic --repo /shared/viv "$@"; }
+other init --quiet
+echo "of the other" | other backup --quiet --stdin
+
+printf 'DB_PASSWORD=mine' > .env
+fails /install/install
+says "has no RESTIC_REPOSITORY"
+# The commands of the README, as they are there.
+sed -n '/BEGIN copy/,/END copy/p' /test/README.md | grep -v '^ *\(```\|<!--\)' > /tmp/copy
+[ -s /tmp/copy ] || wrong "the README does not say how to copy the variables"
+works bash -eu /tmp/copy
+printf '%s\n' DB_PASSWORD=mine 'RESTIC_PASSWORD=sh4red#pass' AWS_ACCESS_KEY_ID=key AWS_SECRET_ACCESS_KEY=s/cr+t= \
+    RESTIC_REPOSITORY=/shared/viv > /tmp/expected
+cmp .env /tmp/expected || wrong "the .env is not what it should be"
+[ "$(stat --format %a .env)" = 600 ] || wrong "others can read the .env"
+
+works /install/install
+says "RESTORE OK"
+says "INSTALLED"
+grep -qx 'enable --now viv-backup.timer' /tmp/systemctl || wrong "the timer is not on"
+works /install/install
+says "The repository was already there."
+# Each one cleans and checks its own.
+[ "$(viv snapshots --json | jq length)" = 2 ] || wrong "the backups of Viv are not there"
+[ "$(other snapshots --json | jq length)" = 1 ] || wrong "the other project has lost or won backups"
+echo "another" | other backup --quiet --stdin
+works other forget --keep-last 1 --group-by host --prune
+works other check --read-data
+works viv check --read-data
+works viv-backup backup
+works other check --read-data
+[ "$(other snapshots --json | jq length)" = 1 ] || wrong "the backup of Viv has touched the other project"
+
+rm /usr/local/sbin/viv-backup /tmp/systemctl
+sed -i 's/^RESTIC_PASSWORD=.*/RESTIC_PASSWORD=wrong/' .env
+fails /install/install
+says "Nothing has been made."
+[ ! -e /usr/local/sbin/viv-backup ] && [ ! -e /tmp/systemctl ] || wrong "it installs something that does not work"
+clean
+ok "it installs in the repository of another project, and neither touches the other"
+fi

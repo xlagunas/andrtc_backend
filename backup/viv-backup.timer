@@ -1,0 +1,11 @@
+[Unit]
+Description=Backup of the database of Viv, every night
+
+[Timer]
+# Far from the backups of other projects, which are at 4.
+OnCalendar=*-*-* 02:30:00 Europe/Madrid
+# If the server was off, as soon as it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

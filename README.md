@@ -71,6 +71,12 @@ TCP** and **49160-49359 UDP**.
 
 Running the jar or the IDE configuration without these variables works: the list of servers is empty.
 
+### Backups
+
+In production the database is backed up every night, encrypted, outside the server. It is installed apart from the
+deployment, and needs these variables in `/opt/andrtc_backend/.env`: `RESTIC_REPOSITORY`, `RESTIC_PASSWORD`,
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. How to set it up, check it and restore it: [backup/README.md](backup/README.md).
+
 ## Deployment
 
 This section is currently under construction
