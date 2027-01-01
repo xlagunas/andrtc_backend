@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# The only thing that the SSH keys of GitHub can do on the server: put to work a version of their project that is in
+# master. The compose file comes from GitHub, never from whoever connects. See README.md
+# In authorized_keys, one key for each project, whatever is asked for:
+#     restrict,command="/home/xavi/bin/viv-ci-deploy andrtc_backend" ssh-ed25519 ... github-andrtc_backend
+#     restrict,command="/home/xavi/bin/viv-ci-deploy viv-node" ssh-ed25519 ... github-viv-node
+set -euo pipefail
+
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+# This comes from authorized_keys, and what has been asked for is in SSH_ORIGINAL_COMMAND. It is never executed.
+project=${1:-}
+case $project in
+    andrtc_backend | viv-node) ;;
+    *) fail "Which project?" ;;
+esac
+[[ ${SSH_ORIGINAL_COMMAND:-} =~ ^deploy\ ([0-9a-f]{40})$ ]] || fail "This key can only: deploy <full commit SHA>"
+sha=${BASH_REMATCH[1]}
+
+target=/opt/$project
+cd "$target"
+exec 9>> .deploy.lock
+flock --wait 300 9 || fail "Another deployment is running."
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+
+get() {
+    curl --fail --silent --show-error --location --proto '=https' --max-time 60 --retry 2 "$1"
+}
+
+# "identical" is the last one of master, and "behind" one from before. Anything else, such as the commit of a pull
+# request or of a fork, has something that is not in master.
+state=$(get "https://api.github.com/repos/xlagunas/$project/compare/master...$sha?per_page=1" | jq --raw-output .status) ||
+    fail "GitHub does not say whether $sha is in master. Nothing has changed."
+case $state in
+    identical | behind) ;;
+    *) fail "$sha is not in master. Nothing has changed." ;;
+esac
+get "https://raw.githubusercontent.com/xlagunas/$project/$sha/docker-compose.yml" > "$work/docker-compose.yml" ||
+    fail "The compose file cannot be downloaded. Nothing has changed."
+
+# make <name> <characters it has to have> <openssl arguments>: a secret that is missing. It never leaves the server.
+make() {
+    local name=$1 length=$2 secret
+    shift 2
+    if grep -q "^$name=." .env; then return; fi
+    secret=$(openssl rand "$@" | tr -d '\n')
+    [ "${#secret}" -eq "$length" ] || fail "$name cannot be made."
+    printf '\n%s=%s\n' "$name" "$secret" >> .env
+}
+if [ "$project" = andrtc_backend ]; then
+    # To rotate one, delete its line from the .env and deploy again. With JWT_SECRET, everybody has to log in again.
+    make JWT_SECRET 88 -base64 64
+    # The backend and coturn share it.
+    make TURN_SECRET 64 -hex 32
+    # Holds the Firebase key, put there by hand. Made here so that Docker does not make it as root.
+    mkdir -p firebase
+fi
+
+export APP_TAG=$sha
+# Before replacing the one that works.
+docker compose --project-directory "$target" --file "$work/docker-compose.yml" pull --quiet ||
+    fail "The images of $sha cannot be downloaded. Nothing has changed."
+install -m 644 "$work/docker-compose.yml" docker-compose.yml
+docker compose up --detach --remove-orphans --wait --wait-timeout 120 || {
+    docker compose ps --all >&2
+    fail "$sha is not working."
+}
+echo "$project: $sha is working."

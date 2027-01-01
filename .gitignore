@@ -32,3 +32,6 @@ firebase/
 
 # Design docs, local only
 docs/superpowers/specs/
+
+# The deploy key, while it is being set up
+/deploy_key*
