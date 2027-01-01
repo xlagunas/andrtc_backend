@@ -79,4 +79,28 @@ deployment, and needs these variables in `/opt/andrtc_backend/.env`: `RESTIC_REP
 
 ## Deployment
 
-This section is currently under construction
+Every push to `master` runs the tests, builds the image and deploys it to the VPS.
+
+GitHub enters the server with an SSH key that **can only deploy**: whatever it asks for, the server runs
+`deploy/viv-ci-deploy`, which only accepts a commit that is in `master` and takes its compose file from
+GitHub. The key gets no shell, copies no files and opens no tunnels. viv-node uses the same script, with
+a key of its own.
+
+To set it up, from this folder. The deployment never updates the script: if it changes, copy it again.
+
+```
+ssh USER@SERVER 'mkdir -p ~/bin && cat > ~/bin/new && chmod 755 ~/bin/new && mv ~/bin/new ~/bin/viv-ci-deploy' < deploy/viv-ci-deploy
+ssh-keygen -t ed25519 -N '' -C github-andrtc_backend -f deploy_key
+```
+
+Add the public key to `~/.ssh/authorized_keys` of the server, in one line with its limit:
+
+```
+restrict,command="/home/xavi/bin/viv-ci-deploy andrtc_backend" ssh-ed25519 PUBLIC-KEY github-andrtc_backend
+```
+
+Save the private one as the secret `DEPLOY_KEY` of the repository, next to `VPS_HOST` and `VPS_USER`, and
+delete both files. `deploy/known_hosts` has the identity of the server: if the server changes, change it too.
+
+The version that runs is the one of the commit. Running `docker compose up` by hand on the VPS uses the
+`latest` image unless you set `APP_TAG`.
