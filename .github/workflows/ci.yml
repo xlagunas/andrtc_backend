@@ -8,6 +8,16 @@ on:
     branches: [development]           # optional: also test direct pushes to development
 
 jobs:
+  deploy-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check what the keys of GitHub can do on the server
+        run: |
+          shellcheck deploy/viv-ci-deploy deploy/test/*.sh
+          deploy/test/viv-ci-deploy.sh
+
   test:
     runs-on: ubuntu-latest
     steps:

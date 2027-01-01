@@ -60,40 +60,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Copy compose file to VPS
-        uses: appleboy/scp-action@v1
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          source: "docker-compose.yml"
-          target: /opt/andrtc_backend
-
+      # The key can do nothing else, and the server takes the compose file from GitHub: see deploy/viv-ci-deploy
       - name: Deploy over SSH
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script: |
-            set -e
-            cd /opt/andrtc_backend
-            # The JWT key is generated on the server and never leaves it. To rotate it, delete
-            # the JWT_SECRET line from .env and deploy again (every user has to log in again).
-            if ! grep -q '^JWT_SECRET=.' .env; then
-              secret="$(openssl rand -base64 64 | tr -d '\n')"
-              [ "${#secret}" -eq 88 ]
-              printf '\nJWT_SECRET=%s\n' "$secret" >> .env
-            fi
-            # Shared by the backend and coturn, which run from this same file. To rotate it, delete
-            # the TURN_SECRET line from .env and deploy again.
-            if ! grep -q '^TURN_SECRET=.' .env; then
-              secret="$(openssl rand -hex 32)"
-              [ "${#secret}" -eq 64 ]
-              printf '\nTURN_SECRET=%s\n' "$secret" >> .env
-            fi
-            # Holds the Firebase key, put there by hand (see README). Created here so that
-            # Docker does not create it owned by root.
-            mkdir -p firebase
-            docker compose pull
-            docker compose up -d --remove-orphans
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          TAG: ${{ github.sha }}
+        run: |
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/key"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/key"
+          ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o HostKeyAlias=vps -o UserKnownHostsFile=deploy/known_hosts "$VPS_USER@$VPS_HOST" "deploy $TAG"
